@@ -26,10 +26,13 @@ class TestHeadHtml:
 		assert forms.head_html("") == ""
 		assert forms.head_html("not-a-key") == ""
 
-	def test_script_is_in_the_served_html(self):
+	def test_script_loads_only_on_form_interaction(self):
 		html = forms.head_html(KEY)
-		assert f'src="{forms.SCRIPT_URL}"' in html
-		assert "challenges.cloudflare.com/turnstile" in html
+		# no Cloudflare script tag in the page: the loader adds it on the first focus/tap/click in a Web Form
+		assert "<script src=" not in html
+		assert f'"{forms.SCRIPT_URL}"' in html
+		assert "focusin" in html and "pointerdown" in html and "touchstart" in html
+		assert html.count("<script") == 1
 
 	def test_loader_adds_a_widget_per_web_form(self):
 		html = forms.head_html(KEY)
@@ -44,9 +47,9 @@ class TestHeadHtml:
 		assert "window.fetch" in html and "turnstile.reset" in html
 
 	def test_key_cannot_close_the_script(self):
-		assert "</script><script>" not in forms.head_html(KEY).replace(
-			f'<script src="{forms.SCRIPT_URL}" async defer></script>\n<script>', ""
-		)
+		html = forms.head_html(KEY)
+		assert html.startswith("<script>") and html.endswith("</script>")
+		assert html.count("</script>") == 1
 
 
 class TestToken:

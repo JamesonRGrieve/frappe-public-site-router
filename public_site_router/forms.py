@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Spam protection for Public Site forms: Cloudflare Turnstile.
 
-Pure functions with no Frappe import. A Public Site with a Turnstile site key gets Cloudflare's script on every page
-(so the protection is in the served HTML) and a small loader that renders one widget inside each Web Form on the
-page; a site with the matching secret key has every Web Form submission from its hosts verified with Cloudflare
+Pure functions with no Frappe import. A Public Site with a Turnstile site key gets a small loader on every page that
+puts one widget placeholder inside each Web Form and loads Cloudflare's script only when a visitor first focuses,
+taps or clicks inside one (about 1.8 MB a page saved for everyone who never uses a form; audit 2026-11-28); a site with the matching secret key has every Web Form submission from its hosts verified with Cloudflare
 before Frappe accepts it (site_forms.accept). Values are validated before they reach a snippet and embedded with
 analytics.js_string, so no field can close the script."""
 
@@ -28,8 +28,9 @@ def valid_site_key(value: str) -> bool:
 
 
 def head_html(site_key: str) -> str:
-	"""Cloudflare's Turnstile script plus a loader that renders one widget in each Web Form (form[data-web-form])
-	that has none yet, for a site with a valid ``site_key``; "" otherwise."""
+	"""A loader that puts one Turnstile widget placeholder in each Web Form (form[data-web-form]) that has none yet and
+	loads Cloudflare's script on the first focus, pointer or touch inside one (its implicit rendering then renders the
+	placeholders), for a site with a valid ``site_key``; "" otherwise."""
 	if not valid_site_key(site_key):
 		return ""
 	# The loader also attaches the widget's token to the page's own Web Form submission (a fetch to ACCEPT_PATH
@@ -44,6 +45,10 @@ def head_html(site_key: str) -> str:
 		"var s=f.querySelector('[type=submit],button:not([type])');if(s&&s.parentNode===f)f.insertBefore(d,s);"
 		"else f.appendChild(d);if(window.turnstile)window.turnstile.render(d);});}"
 		"if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',add);else add();"
+		"var L=0;function load(){if(L||window.turnstile)return;L=1;add();var s=document.createElement('script');"
+		"s.src=" + js_string(SCRIPT_URL) + ";s.async=true;document.head.appendChild(s);}"
+		"function on(e){var t=e.target;if(t&&t.closest&&t.closest('form[data-web-form]'))load();}"
+		"['focusin','pointerdown','touchstart'].forEach(function(n){document.addEventListener(n,on,{capture:true,passive:true});});"
 		"var F=window.fetch;if(!F)return;window.fetch=function(u,o){var hit=String(u).indexOf(A)!==-1;"
 		"if(hit&&o&&o.body instanceof URLSearchParams&&!o.body.has(R)&&window.turnstile){try{"
 		"var a=document.activeElement,f=a&&a.closest?a.closest('form'):null,"
@@ -52,7 +57,7 @@ def head_html(site_key: str) -> str:
 		"var p=F.apply(this,arguments);if(hit)p.then(function(){try{document.querySelectorAll('.cf-turnstile')"
 		".forEach(function(w){window.turnstile&&window.turnstile.reset(w);});}catch(e){}},function(){});return p;};})();"
 	)
-	return f'<script src="{SCRIPT_URL}" async defer></script>\n<script>{loader}</script>'
+	return f"<script>{loader}</script>"
 
 
 def token_from(form: dict) -> str:

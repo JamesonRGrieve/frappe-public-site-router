@@ -40,6 +40,11 @@ class TestHeadHtml:
 		assert "cf-turnstile" in html
 		assert f'"{KEY}"' in html
 
+	def test_submission_waits_for_a_token(self):
+		html = forms.head_html(KEY)
+		# a submission before the token exists loads Turnstile and waits (bounded) instead of sending without one
+		assert "new Promise" in html and "15000" in html and "load();" in html
+
 	def test_loader_attaches_the_token_to_web_form_submissions(self):
 		html = forms.head_html(KEY)
 		assert f'"{forms.ACCEPT_PATH}"' in html

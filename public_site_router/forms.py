@@ -35,7 +35,9 @@ def head_html(site_key: str) -> str:
 		return ""
 	# The loader also attaches the widget's token to the page's own Web Form submission (a fetch to ACCEPT_PATH
 	# with a URLSearchParams body), so a site's form script needs no change, and resets the widget after the call
-	# so a second submission gets a fresh token.
+	# so a second submission gets a fresh token. A submission sent before the token exists (autofill, a fast
+	# submitter, or a form script that never focused a field) loads Turnstile and waits up to 15 s for this form's
+	# token instead of going out without one and being refused (403; 2026-11-29, a471996).
 	loader = (
 		"(function(){var K=" + js_string(site_key) + ",A=" + js_string(ACCEPT_PATH) + ","
 		"R=" + js_string(RESPONSE_FIELD) + ";"
@@ -49,13 +51,17 @@ def head_html(site_key: str) -> str:
 		"s.src=" + js_string(SCRIPT_URL) + ";s.async=true;document.head.appendChild(s);}"
 		"function on(e){var t=e.target;if(t&&t.closest&&t.closest('form[data-web-form]'))load();}"
 		"['focusin','pointerdown','touchstart'].forEach(function(n){document.addEventListener(n,on,{capture:true,passive:true});});"
-		"var F=window.fetch;if(!F)return;window.fetch=function(u,o){var hit=String(u).indexOf(A)!==-1;"
-		"if(hit&&o&&o.body instanceof URLSearchParams&&!o.body.has(R)&&window.turnstile){try{"
-		"var a=document.activeElement,f=a&&a.closest?a.closest('form'):null,"
-		"w=f?f.querySelector('.cf-turnstile'):null,t=w?window.turnstile.getResponse(w):window.turnstile.getResponse();"
-		"if(t)o.body.append(R,t);}catch(e){}}"
-		"var p=F.apply(this,arguments);if(hit)p.then(function(){try{document.querySelectorAll('.cf-turnstile')"
-		".forEach(function(w){window.turnstile&&window.turnstile.reset(w);});}catch(e){}},function(){});return p;};})();"
+		"var F=window.fetch;if(!F)return;"
+		"function tok(f){try{if(!window.turnstile)return '';var w=f?f.querySelector('.cf-turnstile'):null;"
+		"return (w?window.turnstile.getResponse(w):window.turnstile.getResponse())||'';}catch(e){return '';}}"
+		"function reset(){try{document.querySelectorAll('.cf-turnstile').forEach(function(w){window.turnstile&&window.turnstile.reset(w);});}catch(e){}}"
+		"window.fetch=function(u,o){var hit=String(u).indexOf(A)!==-1,self=this,args=arguments;"
+		"if(!(hit&&o&&o.body instanceof URLSearchParams&&!o.body.has(R))){var q=F.apply(self,args);"
+		"if(hit)q.then(reset,function(){});return q;}"
+		"var a=document.activeElement,f=a&&a.closest?a.closest('form'):null;load();"
+		"return new Promise(function(res){var t0=Date.now();(function wait(){var t=tok(f);"
+		"if(t||Date.now()-t0>15000){if(t)o.body.append(R,t);var q=F.apply(self,args);q.then(reset,function(){});res(q);}"
+		"else setTimeout(wait,250);})();});};})();"
 	)
 	return f"<script>{loader}</script>"
 

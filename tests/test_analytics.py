@@ -44,11 +44,28 @@ class TestGa4:
 		denied = snippet[regional:everywhere]
 		for signal in ("ad_storage", "ad_user_data", "ad_personalization", "analytics_storage"):
 			assert f"{signal}:'denied'" in denied
-			assert f"{signal}:'granted'" in snippet[everywhere : everywhere + 160]
+		assert "analytics_storage:'granted'" in snippet[everywhere : everywhere + 160]
+		# A site without ads denies the ad signals everywhere, so its banner's "No ads" holds.
+		for signal in ("ad_storage", "ad_user_data", "ad_personalization"):
+			assert f"{signal}:'denied'" in snippet[everywhere : everywhere + 160]
 		assert f"wait_for_update:{analytics.CONSENT_WAIT_MS}" in denied
 		assert f"region:{json.dumps(list(analytics.CONSENT_REGIONS))}" in denied
 		# The region default comes first; both precede the tag's config.
 		assert everywhere < snippet.index("gtag('config',ID)")
+
+	def test_a_site_that_runs_ads_grants_them_outside_the_regions(self):
+		snippet = analytics.ga4_snippet("G-B30D03ZZWZ", runs_ads=True)
+		regional = snippet.index("gtag('consent','default'")
+		everywhere = snippet.index("gtag('consent','default'", regional + 1)
+		for signal in ("ad_storage", "ad_user_data", "ad_personalization"):
+			assert f"{signal}:'denied'" in snippet[regional:everywhere]
+			assert f"{signal}:'granted'" in snippet[everywhere : everywhere + 160]
+		assert analytics.js_string(analytics.CONSENT_TEXT_ADS) in snippet
+		assert "No ads" not in snippet
+
+	def test_banner_says_no_ads_only_without_ads(self):
+		assert "No ads" in analytics.ga4_snippet("G-B30D03ZZWZ")
+		assert "No ads" not in analytics.CONSENT_TEXT_ADS
 
 	def test_regions_match_the_wordpress_plugin(self):
 		eea = {
@@ -232,6 +249,10 @@ class TestHeadSnippets:
 	def test_ga4_debug_reaches_the_snippet(self):
 		assert "D=false" in self.snippets()
 		assert "D=true" in self.snippets(ga4_debug=True)
+
+	def test_runs_ads_reaches_the_snippet(self):
+		assert "ad_storage:'granted'" not in self.snippets()
+		assert "ad_storage:'granted'" in self.snippets(runs_ads=True)
 
 	def test_visitor_ids_only_when_enabled(self):
 		assert "psr_vid" not in self.snippets()

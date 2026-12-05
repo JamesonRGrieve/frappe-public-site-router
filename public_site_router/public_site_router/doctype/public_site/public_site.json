@@ -38,6 +38,7 @@
   "visitor_ids",
   "ga4_measurement_id",
   "ga4_debug",
+  "runs_ads",
   "column_break_analytics",
   "matomo_url",
   "matomo_site_id",
@@ -247,6 +248,14 @@
    "label": "GA4 Debug Mode"
   },
   {
+   "default": "0",
+   "depends_on": "ga4_measurement_id",
+   "description": "This site runs ads (Google Ads or other ad tags). Off: the ad consent signals are denied everywhere and the banner says \"No ads\". On: they follow the region defaults (granted outside the consent regions) and the banner drops \"No ads\".",
+   "fieldname": "runs_ads",
+   "fieldtype": "Check",
+   "label": "Runs Ads"
+  },
+  {
    "fieldname": "column_break_analytics",
    "fieldtype": "Column Break"
   },
@@ -285,7 +294,7 @@
   }
  ],
  "links": [],
- "modified": "2026-11-24 12:00:00.000000",
+ "modified": "2026-12-05 12:55:44.000000",
  "modified_by": "Administrator",
  "module": "Public Site Router",
  "name": "Public Site",

@@ -34,8 +34,13 @@ CONSENT_STORAGE_KEY = "psr_consent"
 # cookies on the same page.
 CONSENT_EVENT = "psr-consent"
 CONSENT_TEXT = "Analytics cookies, to see which pages help? No ads."
+# The banner of a site that runs ads (Public Site "runs_ads"): it must not promise "No ads" (operator, 2026-12-05:
+# "Depends on the site").
+CONSENT_TEXT_ADS = "Analytics cookies, to see which pages help?"
 # Consent Mode v2 defaults, the same as OMG's wp-conversion-tracking plugin (operator, 2026-11-24): every signal
-# denied in the EEA, the UK, Switzerland and Quebec, granted elsewhere. Google resolves the visitor's region, so the
+# denied in the EEA, the UK, Switzerland and Quebec, granted elsewhere. The three ad signals are granted elsewhere only
+# on a site that runs ads (Public Site "runs_ads"); on every other site they are denied everywhere, so its banner's
+# "No ads" holds (operator, 2026-12-05: "Depends on the site"). Google resolves the visitor's region, so the
 # defaults are safe in cached HTML.
 CONSENT_REGIONS = (
 	"AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT", "LV", "LT",
@@ -78,7 +83,7 @@ GA4_JS = "".join(
 		"window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}",
 		"gtag('consent','default',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',",
 		"analytics_storage:'denied',wait_for_update:@WAIT@,region:@REGIONS@});",
-		"gtag('consent','default',{ad_storage:'granted',ad_user_data:'granted',ad_personalization:'granted',",
+		"gtag('consent','default',{ad_storage:@AD@,ad_user_data:@AD@,ad_personalization:@AD@,",
 		"analytics_storage:'granted'});",
 		"(function(){var K=@KEY@,ID=@ID@,P=@PRIVACY@,T=@TEXT@,C=@COOKIE@,E=@EVENTS@,D=@DEBUG@;",
 		"function store(v){try{localStorage.setItem(K,v)}catch(e){}}",
@@ -158,7 +163,9 @@ def valid_matomo_site_id(value: str) -> bool:
 	return bool(MATOMO_SITE_ID.match(value or ""))
 
 
-def ga4_snippet(measurement_id: str, privacy_url: str = "", debug: bool = False) -> str:
+def ga4_snippet(
+	measurement_id: str, privacy_url: str = "", debug: bool = False, runs_ads: bool = False
+) -> str:
 	"""The Google tag with Consent Mode v2 region defaults (the same as OMG's wp-conversion-tracking plugin):
 	every signal denied in ``CONSENT_REGIONS`` (waiting ``CONSENT_WAIT_MS`` for an answer), granted elsewhere.
 	``gtag.js`` loads on every page, so a visitor whose consent is denied still sends Google's cookieless pings.
@@ -170,14 +177,18 @@ def ga4_snippet(measurement_id: str, privacy_url: str = "", debug: bool = False)
 
 	It also reports conversions with the plugin's event names: ``generate_lead`` for each lead the server confirmed
 	(handed over in the ``conversions.PENDING_COOKIE`` cookie and reported once), ``click_to_call`` and
-	``click_email`` for phone and email links. ``debug`` marks every event for GA4's DebugView."""
+	``click_email`` for phone and email links. ``debug`` marks every event for GA4's DebugView.
+
+	Only a site that ``runs_ads`` grants the ad signals outside ``CONSENT_REGIONS`` (and its banner drops "No ads");
+	any other site denies them everywhere."""
 	if not valid_ga4_id(measurement_id):
 		raise ValueError(f"not a GA4 measurement ID: {measurement_id!r}")
 	values = {
 		"@KEY@": json.dumps(CONSENT_STORAGE_KEY),
 		"@ID@": json.dumps(measurement_id),
 		"@PRIVACY@": js_string(privacy_url),
-		"@TEXT@": js_string(CONSENT_TEXT),
+		"@TEXT@": js_string(CONSENT_TEXT_ADS if runs_ads else CONSENT_TEXT),
+		"@AD@": "'granted'" if runs_ads else "'denied'",
 		"@CSS@": js_string(CONSENT_CSS),
 		"@EVENT@": json.dumps(CONSENT_EVENT),
 		"@REGIONS@": json.dumps(list(CONSENT_REGIONS)),
@@ -255,6 +266,7 @@ def head_snippets(
 	visitor_ids: bool = False,
 	privacy_url: str = "",
 	ga4_debug: bool = False,
+	runs_ads: bool = False,
 ) -> str:
 	"""Every configured provider's snippet for one site. A half-configured or invalid provider adds
 	nothing (Public Site validation rejects those values on save)."""
@@ -262,7 +274,7 @@ def head_snippets(
 	if view_tracking:
 		snippets.append(view_tracker_snippet(log_endpoint, visitor_ids))
 	if valid_ga4_id(ga4_measurement_id):
-		snippets.append(ga4_snippet(ga4_measurement_id, privacy_url, ga4_debug))
+		snippets.append(ga4_snippet(ga4_measurement_id, privacy_url, ga4_debug, runs_ads))
 	if matomo_base(matomo_url) and valid_matomo_site_id(matomo_site_id):
 		snippets.append(matomo_snippet(matomo_url, matomo_site_id))
 	return "".join(snippets)

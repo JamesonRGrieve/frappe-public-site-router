@@ -57,6 +57,7 @@ def update_website_context(context):
 		visitor_ids=bool(site.get("visitor_ids")),
 		privacy_url=privacy_url(site),
 		ga4_debug=bool(site.get("ga4_debug")),
+		runs_ads=bool(site.get("runs_ads")),
 	)
 	chrome.add_head_html(context, snippets)
 

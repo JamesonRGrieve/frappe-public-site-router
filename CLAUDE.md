@@ -152,6 +152,9 @@ Per Public Site, any combination of providers, each added to every page of that 
 - **Google Analytics 4** (`ga4_measurement_id`, validated `G-…`): the Google tag on every page with **Consent Mode v2
   region defaults**, the same as OMG's wp-conversion-tracking WordPress plugin (operator, 2026-11-24): every signal
   denied in the EEA, the UK, Switzerland and Quebec (`CONSENT_REGIONS`, `wait_for_update` 500 ms), granted elsewhere.
+  **Ad signals depend on the site** (operator, 2026-12-05: "Depends on the site"): only a site with `runs_ads` (Check,
+  default off) grants `ad_storage`, `ad_user_data` and `ad_personalization` outside the regions, and its banner drops
+  "No ads" (`CONSENT_TEXT_ADS`); every other site denies them everywhere, so its banner's "No ads" is true.
   `gtag.js` always loads, so a visitor whose consent is denied still sends Google's cookieless pings. A stored answer
   (`localStorage["psr_consent"]`) is applied before the tag configures; Do Not Track / Global Privacy Control count as
   a refusal (every signal denied, no banner). Visitors without an answer see the banner (bottom, `.psr-consent`,

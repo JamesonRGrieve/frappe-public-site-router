@@ -53,7 +53,10 @@ class TestValidApp:
 class TestAbsoluteLinks:
 	def test_relative_image_goes_to_raw(self):
 		html = '<p><img src="docs/shot.png" alt="x"></p>'
-		assert readme.absolute_links(html, BASE) == f'<p><img src="{BASE}/raw/branch/main/docs/shot.png" alt="x"></p>'
+		assert (
+			readme.absolute_links(html, BASE)
+			== f'<p><img src="{BASE}/raw/branch/main/docs/shot.png" alt="x"></p>'
+		)
 
 	def test_relative_link_goes_to_src(self):
 		html = '<a href="./LICENSE">licence</a>'
@@ -62,7 +65,8 @@ class TestAbsoluteLinks:
 	def test_root_relative_from_repo_root(self):
 		html = '<a href="/docs/setup.md#install">setup</a>'
 		assert (
-			readme.absolute_links(html, BASE) == f'<a href="{BASE}/src/branch/main/docs/setup.md#install">setup</a>'
+			readme.absolute_links(html, BASE)
+			== f'<a href="{BASE}/src/branch/main/docs/setup.md#install">setup</a>'
 		)
 
 	def test_parent_segments_never_leave_the_repo(self):
@@ -75,7 +79,13 @@ class TestAbsoluteLinks:
 
 	@pytest.mark.parametrize(
 		"value",
-		["https://frappe.io/", "mailto:a@example.com", "#usage", "//cdn.example.com/x.png", "HTTP://x.example/"],
+		[
+			"https://frappe.io/",
+			"mailto:a@example.com",
+			"#usage",
+			"//cdn.example.com/x.png",
+			"HTTP://x.example/",
+		],
 	)
 	def test_non_relative_left_alone(self, value):
 		html = f'<a href="{value}">x</a>'
@@ -83,7 +93,10 @@ class TestAbsoluteLinks:
 
 	def test_other_attributes_untouched(self):
 		html = '<a title="docs/x" href="docs/x">y</a>'
-		assert readme.absolute_links(html, BASE) == f'<a title="docs/x" href="{BASE}/src/branch/main/docs/x">y</a>'
+		assert (
+			readme.absolute_links(html, BASE)
+			== f'<a title="docs/x" href="{BASE}/src/branch/main/docs/x">y</a>'
+		)
 
 	def test_root_link_is_the_repo(self):
 		assert readme.absolute_links('<a href="/">repo</a>', BASE) == f'<a href="{BASE}">repo</a>'
@@ -120,7 +133,9 @@ class TestSignature:
 	def test_body_changed(self):
 		assert not readme.signature_valid("s3cret", b"{} ", self.sign("s3cret", b"{}"))
 
-	@pytest.mark.parametrize("secret,signature", [("", "abc"), (None, "abc"), ("s3cret", None), ("s3cret", "")])
+	@pytest.mark.parametrize(
+		"secret,signature", [("", "abc"), (None, "abc"), ("s3cret", None), ("s3cret", "")]
+	)
 	def test_missing_never_valid(self, secret, signature):
 		assert not readme.signature_valid(secret, b"{}", signature)
 

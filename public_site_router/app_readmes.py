@@ -80,7 +80,9 @@ def refresh(name: str) -> str:
 					)
 					outcome = "updated"
 			else:
-				values["last_error"] = _("HTTP {0} from {1}").format(response.status_code, readme.raw_url(base))
+				values["last_error"] = _("HTTP {0} from {1}").format(
+					response.status_code, readme.raw_url(base)
+				)
 	except (ValueError, requests.RequestException) as error:
 		values["last_error"] = str(error)[:500]
 	frappe.db.set_value(DOCTYPE, name, values, update_modified=False)

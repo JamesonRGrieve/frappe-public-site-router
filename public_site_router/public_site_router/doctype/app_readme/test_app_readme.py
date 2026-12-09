@@ -19,7 +19,9 @@ from public_site_router import app_readmes
 APP = "test-readme-app"
 REPO = "https://git.zephyrex.dev/Zephyrex/frappe-test-readme"
 SECRET = "test-webhook-secret"
-README = "# Test App\n\nIt does [things](docs/things.md).\n\n![shot](img/shot.png)\n\n<script>alert(1)</script>\n"
+README = (
+	"# Test App\n\nIt does [things](docs/things.md).\n\n![shot](img/shot.png)\n\n<script>alert(1)</script>\n"
+)
 
 
 class FakeResponse:

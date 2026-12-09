@@ -19,7 +19,11 @@ class AppReadme(Document):
 		try:
 			self.repo_url = readme.repo_base(self.repo_url)
 		except ValueError:
-			frappe.throw(_("Repository must be a repository on {0}, e.g. {0}Zephyrex/frappe-licensing.").format(readme.FORGE))
+			frappe.throw(
+				_("Repository must be a repository on {0}, e.g. {0}Zephyrex/frappe-licensing.").format(
+					readme.FORGE
+				)
+			)
 
 	def on_update(self):
 		# A new repository (or a first save) is fetched right away instead of at the next hourly run.

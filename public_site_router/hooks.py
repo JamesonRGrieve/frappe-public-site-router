@@ -35,6 +35,8 @@ update_website_context = [
 	"public_site_router.site_chrome.update_website_context",
 	# On a login or app host: the desk's apps screen / app switcher link each app with an App Host on its host.
 	"public_site_router.app_hosts.update_website_context",
+	# An App Readme page: the app's own title and description (app_readmes).
+	"public_site_router.app_readmes.update_website_context",
 ]
 
 # The apps screen's "Web Pages" tile: website editors (Website Manager, not System Manager) cannot open Frappe's
@@ -115,3 +117,8 @@ doc_events = {
 webshop_store_resolver = "public_site_router.router.get_request_store"
 # And at which path a store page routed under the site's prefix is linked on its host.
 webshop_route_resolver = "public_site_router.router.get_request_public_route"
+
+# App Readmes: an app page's body is its repository's README, re-fetched hourly (a 304 when unchanged) and read by
+# the page through a Jinja method (app_readmes).
+scheduler_events = {"hourly": ["public_site_router.app_readmes.refresh_all"]}
+jinja = {"methods": ["public_site_router.app_readmes.app_readme"]}

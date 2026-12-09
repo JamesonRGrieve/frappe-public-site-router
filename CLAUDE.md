@@ -245,6 +245,30 @@ not an app route), `lms.`, `insights.`, `builder.`.
 - **Deploying**: each app host must reach this Frappe site (DNS, TLS, the proxy, and Frappe's site resolution by host:
   a bench domain or `X-Frappe-Site-Name`).
 
+## App Readmes (`readme.py` pure, `app_readmes.py` Frappe)
+
+An app's page on a public site shows its repository's README, so the page stays current without edits.
+- **App Readme** (named by `app`, the page's URL segment): `title`, `tagline` (the page's title and meta description;
+  the README's own leading `<h1>` is dropped), `repo_url` (only `https://git.zephyrex.dev/<owner>/<repo>`; the
+  README.md on `main` must be readable without signing in), `enabled`, and the cache: `html`, `etag`, `fetched_at`,
+  `last_attempt`, `last_error`.
+- **Fetch** (`app_readmes.refresh`): https, 10 s timeout, 512 KB cap, no redirects, `If-None-Match` with the stored
+  ETag. The render is Frappe's `md_to_html`, then `sanitize_html`, then relative links made absolute (images to
+  `raw/branch/main/…`, links to `src/branch/main/…`; `/x` is from the repository root). **Only a good fetch replaces
+  the render**: a 304, timeout, 404 (private or moved repository), 5xx or oversized README keeps the last good one
+  and records `last_error`. Hourly job `refresh_all`; saving a row with a new repository (or none fetched yet)
+  queues one fetch.
+- **Webhook** `public_site_router.app_readmes.forgejo_push` (guest POST, 30/min): Forgejo's push event, signed with
+  the site_config secret `app_readme_webhook_secret` (`X-Forgejo-Signature`, HMAC-SHA256 of the body). No secret
+  configured, or a bad signature, is a 403. A push to `main` of an enabled row's repository queues that row's
+  refetch (deduplicated per app); it writes nothing itself. Optional: the hourly job is the fallback.
+- **Page**: one Builder Page with a dynamic route (e.g. `<prefix>/frappe-apps/:app`) whose body is an HTML block
+  calling the Jinja method, e.g. `{% set r = app_readme() %}<h1>{{ r.title | e }}</h1>{{ r.html }}`. `app_readme()`
+  raises `PageDoesNotExistError` (a 404) for an unknown, disabled or never-fetched app, so an unknown name never
+  triggers a fetch and a missing README never shows an error page. The `update_website_context` hook then sets the
+  page's title and description to the app's. (Production's Builder predates Builder's `builder_page_data` hook,
+  hence the Jinja method.)
+
 ## Webshop stores
 
 Implements the frappe-webshop fork's `webshop_store_resolver` hook: the request's site's

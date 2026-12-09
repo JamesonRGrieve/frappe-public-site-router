@@ -6,7 +6,8 @@
 # production) with one site that has them installed. Builds from a copy of the working tree taken at the start,
 # removes everything it created on exit, and exits non-zero unless tests actually ran and passed.
 #
-# usage: tests/e2e/run.sh   (BUILDER_REF: another Builder commit; SOURCE_REF: test that commit of this app instead
+# usage: tests/e2e/run.sh   (ERPNEXT_IMAGE: another ERPNext image; PODMAN_RUN_FLAGS: extra podman run flags, e.g.
+#                            --cgroups=disabled on a runner lane; BUILDER_REF: another Builder commit; SOURCE_REF: test that commit of this app instead
 #                            of the working tree, e.g. to show a failure predates a change)
 set -euo pipefail
 
@@ -22,7 +23,7 @@ SITE="psr.test"
 STATE="$(mktemp -d)"
 # The ERPNext image production's Frappe comes from, and the Builder commit it runs (tofu-providers
 # opentofu/zephyrex/svc_frappe_apps.tf).
-ERPNEXT_IMAGE="docker.io/frappe/erpnext:v16.50.0"
+ERPNEXT_IMAGE="${ERPNEXT_IMAGE:-docker.io/frappe/erpnext:v16.50.0}"
 DB_IMAGE="docker.io/library/mariadb:11.8"
 REDIS_IMAGE="docker.io/library/redis:7-alpine"
 BUILDER_REF="${BUILDER_REF:-37e958bc4f801d06d0438c21b97b42c45c4eaa51}"
@@ -89,10 +90,10 @@ podman build --quiet --tag "$IMAGE" --build-arg ERPNEXT_IMAGE="$ERPNEXT_IMAGE" -
 echo "== up $(date -u +%T)"
 podman network create "$NETWORK" >/dev/null
 podman volume create "$SITES" >/dev/null
-podman run -d --name "$DB" --network "$NETWORK" --network-alias db -e MARIADB_ROOT_PASSWORD="$DB_ROOT_PASSWORD" "$DB_IMAGE" \
+podman run -d ${PODMAN_RUN_FLAGS:-} --name "$DB" --network "$NETWORK" --network-alias db -e MARIADB_ROOT_PASSWORD="$DB_ROOT_PASSWORD" "$DB_IMAGE" \
 	--character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci --skip-character-set-client-handshake >/dev/null
-podman run -d --name "$REDIS" --network "$NETWORK" --network-alias redis "$REDIS_IMAGE" >/dev/null
-podman run -d --name "$BENCH" --network "$NETWORK" -v "$SITES:/home/frappe/frappe-bench/sites" "$IMAGE" sleep infinity >/dev/null
+podman run -d ${PODMAN_RUN_FLAGS:-} --name "$REDIS" --network "$NETWORK" --network-alias redis "$REDIS_IMAGE" >/dev/null
+podman run -d ${PODMAN_RUN_FLAGS:-} --name "$BENCH" --network "$NETWORK" -v "$SITES:/home/frappe/frappe-bench/sites" "$IMAGE" sleep infinity >/dev/null
 printf '%s\n' frappe "${APPS[@]}" | podman exec -i "$BENCH" tee /home/frappe/frappe-bench/sites/apps.txt >/dev/null
 bench set-config -g db_host db
 bench set-config -gp db_port 3306

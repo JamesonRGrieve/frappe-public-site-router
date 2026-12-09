@@ -1,0 +1,149 @@
+{
+ "actions": [],
+ "autoname": "field:app",
+ "creation": "2026-12-09 16:00:00.000000",
+ "description": "One app's page on a public site, its body the app repository's README from main. The README is fetched hourly (and on a signed Forgejo push to main), rendered, sanitised and kept; a failed fetch keeps the last good render. The page is a Builder Page with a dynamic route whose body calls app_readme().",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "app",
+  "enabled",
+  "title",
+  "tagline",
+  "column_break_repo",
+  "repo_url",
+  "section_render",
+  "fetched_at",
+  "last_attempt",
+  "etag",
+  "column_break_error",
+  "last_error",
+  "section_html",
+  "html"
+ ],
+ "fields": [
+  {
+   "description": "The page's URL segment, e.g. licensing for …/frappe-apps/licensing. Lowercase letters, digits, - and _.",
+   "fieldname": "app",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "App",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "default": "1",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Enabled"
+  },
+  {
+   "description": "The page's title (the README's own first heading is not shown).",
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Title",
+   "reqd": 1
+  },
+  {
+   "description": "One line under the title, also the page's meta description.",
+   "fieldname": "tagline",
+   "fieldtype": "Data",
+   "label": "Tagline"
+  },
+  {
+   "fieldname": "column_break_repo",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "The repository on git.zephyrex.dev, e.g. https://git.zephyrex.dev/Zephyrex/frappe-licensing. Its README.md on main is the page body; it must be readable without signing in.",
+   "fieldname": "repo_url",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Repository",
+   "reqd": 1
+  },
+  {
+   "fieldname": "section_render",
+   "fieldtype": "Section Break",
+   "label": "Last fetch"
+  },
+  {
+   "description": "When the README was last fetched successfully (changed or not).",
+   "fieldname": "fetched_at",
+   "fieldtype": "Datetime",
+   "label": "Fetched At",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_attempt",
+   "fieldtype": "Datetime",
+   "label": "Last Attempt",
+   "read_only": 1
+  },
+  {
+   "fieldname": "etag",
+   "fieldtype": "Data",
+   "label": "ETag",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_error",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Why the last attempt failed; empty after a good fetch. The page keeps showing the last good render.",
+   "fieldname": "last_error",
+   "fieldtype": "Small Text",
+   "label": "Last Error",
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "section_html",
+   "fieldtype": "Section Break",
+   "label": "Rendered README"
+  },
+  {
+   "fieldname": "html",
+   "fieldtype": "Long Text",
+   "label": "HTML",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-09 16:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Public Site Router",
+ "name": "App Readme",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Website Manager",
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "title",
+ "track_changes": 1
+}

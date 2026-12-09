@@ -13,7 +13,6 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 PREFIX="${E2E_PREFIX:-psr-e2e-$$}"
-NETWORK="${PREFIX}-net"
 DB="${PREFIX}-db"
 REDIS="${PREFIX}-redis"
 BENCH="${PREFIX}-bench"
@@ -59,9 +58,11 @@ copy_tree() {
 }
 
 down() {
-	podman rm -f --volumes "$BENCH" "$REDIS" "$DB" >/dev/null 2>&1 || true
+	# The database last, on its own: the others live in its network namespace, and podman won't remove it while
+	# they exist.
+	podman rm -f --volumes "$BENCH" "$REDIS" >/dev/null 2>&1 || true
+	podman rm -f --volumes "$DB" >/dev/null 2>&1 || true
 	podman volume rm -f "$SITES" >/dev/null 2>&1 || true
-	podman network rm -f "$NETWORK" >/dev/null 2>&1 || true
 	podman rmi -f "$IMAGE" >/dev/null 2>&1 || true
 	rm -rf "$STATE"
 }
@@ -83,17 +84,23 @@ if [ -n "${SOURCE_REF:-}" ]; then
 else
 	copy_tree "$ROOT" "$STATE/context/public_site_router"
 fi
-podman build --quiet --tag "$IMAGE" --build-arg ERPNEXT_IMAGE="$ERPNEXT_IMAGE" --build-arg BUILDER_REF="$BUILDER_REF" \
+# The build clones Builder and payments, so it needs a network; host networking needs no /dev/net/tun.
+podman build --quiet --network host --tag "$IMAGE" --build-arg ERPNEXT_IMAGE="$ERPNEXT_IMAGE" --build-arg BUILDER_REF="$BUILDER_REF" \
 	--build-arg PAYMENTS_REF="$PAYMENTS_REF" \
 	--file "$ROOT/tests/e2e/Containerfile" "$STATE/context" >/dev/null
 
 echo "== up $(date -u +%T)"
-podman network create "$NETWORK" >/dev/null
+# One loopback-only network namespace, not a podman network: rootless pasta can't start where there is no
+# /dev/net/tun (the build runners). The database owns the namespace, the others join it, and one hosts file names
+# every service 127.0.0.1. Nothing is reachable from outside, so concurrent runs can't collide.
+printf '127.0.0.1 localhost db redis\n' > "$STATE/hosts"
+HOSTS=(-v "$STATE/hosts:/etc/hosts:ro")
 podman volume create "$SITES" >/dev/null
-podman run -d ${PODMAN_RUN_FLAGS:-} --name "$DB" --network "$NETWORK" --network-alias db -e MARIADB_ROOT_PASSWORD="$DB_ROOT_PASSWORD" "$DB_IMAGE" \
+podman run -d ${PODMAN_RUN_FLAGS:-} --name "$DB" --network none "${HOSTS[@]}" -e MARIADB_ROOT_PASSWORD="$DB_ROOT_PASSWORD" "$DB_IMAGE" \
 	--character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci --skip-character-set-client-handshake >/dev/null
-podman run -d ${PODMAN_RUN_FLAGS:-} --name "$REDIS" --network "$NETWORK" --network-alias redis "$REDIS_IMAGE" >/dev/null
-podman run -d ${PODMAN_RUN_FLAGS:-} --name "$BENCH" --network "$NETWORK" -v "$SITES:/home/frappe/frappe-bench/sites" "$IMAGE" sleep infinity >/dev/null
+podman run -d ${PODMAN_RUN_FLAGS:-} --name "$REDIS" --network "container:$DB" "${HOSTS[@]}" "$REDIS_IMAGE" >/dev/null
+podman run -d ${PODMAN_RUN_FLAGS:-} --name "$BENCH" --network "container:$DB" "${HOSTS[@]}" \
+	-v "$SITES:/home/frappe/frappe-bench/sites" "$IMAGE" sleep infinity >/dev/null
 printf '%s\n' frappe "${APPS[@]}" | podman exec -i "$BENCH" tee /home/frappe/frappe-bench/sites/apps.txt >/dev/null
 bench set-config -g db_host db
 bench set-config -gp db_port 3306

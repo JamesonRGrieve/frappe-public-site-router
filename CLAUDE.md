@@ -196,6 +196,24 @@ Values are validated on save and re-validated before they reach a snippet; strin
   page's last widget). After the call, the loader resets the widgets so a second submission gets a fresh token. A site
   with only the site key shows the widget but nothing is enforced. Set the secret too.
 
+## Form answers (`site_form_answers.py`)
+
+A site form keeps each answer as its own row, not one field per question and not one text blob (operator,
+2026-12-10: "a dynamic Meta data Meta key setup so each form can store its own data"):
+
+- **Site Form Answer** (child table): `question`, `answer`, `form` (the site form's name, e.g. Tech donation),
+  `page` (the path it was sent from). A new form or question needs no new field.
+- On a site with Frappe CRM, `after_migrate` adds the Table field **`psr_form_answers`** ("Form answers") to CRM Lead,
+  after `wp_form_message`, tagged with this module so uninstall removes it. This app doesn't require crm, so the hook
+  does nothing where crm is absent.
+- The page's Web Form must list `psr_form_answers` in its fields (`accept` sets only listed fields); the page posts
+  the rows as a list of `{question, answer, form, page}` dicts under that key. Rows from a form that doesn't list
+  the table are dropped.
+- `split_message` turns an older lead's flat "Label: value" message into rows (a line with no label continues the
+  answer above it), for a backfill.
+- Frappe CRM shows a Table field only where a CRM Fields Layout lists it (the lead's Data tab renders it as a grid;
+  the side panel doesn't render tables).
+
 ## App Hosts (`app_routing.py` pure, `app_hosts.py` Frappe)
 
 The site's apps on their own host names with one sign-in, e.g. OMG's ERP (desk and login on

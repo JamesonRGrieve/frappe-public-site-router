@@ -32,7 +32,7 @@ APP=public_site_router
 MODULE="Public Site Router"
 # The app's custom-field prefix (with its underscore), or empty for an app that adds no prefixed fields: the uninstall
 # check then reads the module's fields and doctypes only.
-PREFIX=
+PREFIX=psr_
 SITE=psr.test
 # The app's required_apps beyond frappe, erpnext and payments, in install order, one "name url sha" per entry: each is
 # fetched at depth 1 by its full commit id, installed --no-deps, and installed on the site before the app. Zephyrex

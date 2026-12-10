@@ -11,7 +11,7 @@ endpoint instead, which stamps each view with its site."""
 
 import json
 import re
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from public_site_router import conversions
 
@@ -23,6 +23,13 @@ UNTRACKED_PREFIXES = ("api/", "app/", "assets/", "files/", "private/")
 # Web Page View stores the referrer in a Data field.
 REFERRER_MAX = 140
 UTM_FIELDS = ("source", "medium", "campaign", "content")
+# A lead keeps the session's campaign, source and medium (crm_multi_company's cmc_utm_* fields, Data: 140 characters).
+LEAD_UTM_FIELDS = ("campaign", "source", "medium")
+UTM_MAX = 140
+# The view tracker keeps the session's first UTM-tagged landing in sessionStorage under this key, and adds those tags
+# as utm_<tag> to the page's Web Form submission (a fetch to WEB_FORM_ACCEPT_PATH with a URLSearchParams body).
+UTM_STORAGE_KEY = "psr_utm"
+WEB_FORM_ACCEPT_PATH = "/api/method/frappe.website.doctype.web_form.web_form.accept"
 # A site with visitor IDs keeps one anonymous ID per browser in localStorage under this key: a random
 # UUID without dashes. Other apps (a lead form) read it from the same key.
 VISITOR_STORAGE_KEY = "psr_vid"
@@ -241,15 +248,47 @@ def visitor_id_script() -> str:
 	)
 
 
+def session_utm_script() -> str:
+	"""Tracker fragment: keep the session's first UTM-tagged landing (query ``q``) in sessionStorage, and add those
+	tags as utm_<tag> to the page's Web Form submission, so the lead it creates carries them (site_forms.accept)
+	whichever page of the session the form is on. A tag the page already sends is left alone. It runs after the
+	Do Not Track / Global Privacy Control check; sessionStorage is gone when the tab closes, and no cookie is set."""
+	key, path = json.dumps(UTM_STORAGE_KEY), json.dumps(WEB_FORM_ACCEPT_PATH)
+	return (
+		f"try{{var t={{}};{json.dumps(list(LEAD_UTM_FIELDS))}.forEach(function(k){{var v=q.get('utm_'+k);if(v)t[k]=v}});"
+		f"if(Object.keys(t).length&&!sessionStorage.getItem({key}))sessionStorage.setItem({key},JSON.stringify(t))}}catch(e){{}}"
+		"var F=window.fetch;if(F)window.fetch=function(u,o){try{"
+		f"if(String(u).indexOf({path})!==-1&&o&&o.body instanceof URLSearchParams){{"
+		f"var s=JSON.parse(sessionStorage.getItem({key})||'{{}}');Object.keys(s).forEach(function(k){{"
+		"if(!o.body.has('utm_'+k))o.body.append('utm_'+k,String(s[k]))})}}catch(e){}return F.apply(this,arguments)};"
+	)
+
+
+def lead_utm(form: dict, referer: str | None) -> dict[str, str]:
+	"""The campaign, source and medium a Web Form submission's lead keeps: the utm_* tags the page posted (the
+	session's first tagged landing, from the view tracker), else those in the submitting page's own URL (its
+	Referer). Values are trimmed and capped; medium is lower-cased, as Web Page View stores it."""
+	posted = {k: form.get(f"utm_{k}") for k in LEAD_UTM_FIELDS}
+	posted = {k: v for k, v in posted.items() if isinstance(v, str) and v.strip()}
+	if not posted:
+		query = parse_qs(urlsplit(referer or "").query)
+		posted = {k: query[f"utm_{k}"][0] for k in LEAD_UTM_FIELDS if query.get(f"utm_{k}")}
+	tags = {k: v.strip()[:UTM_MAX] for k, v in posted.items()}
+	if tags.get("medium"):
+		tags["medium"] = tags["medium"].lower()
+	return {k: v for k, v in tags.items() if v}
+
+
 def view_tracker_snippet(endpoint: str, visitor_ids: bool = False) -> str:
 	"""Page-view beacon to ``endpoint``: referrer, time zone and UTM tags, and with ``visitor_ids`` the
 	browser's anonymous visitor ID. No cookies either way. It honours Do Not Track and Global Privacy
-	Control."""
+	Control. It also keeps the session's UTM tags for the page's lead form (session_utm_script)."""
 	return (
 		"<script>(function(){try{if(navigator.doNotTrack==='1'||navigator.globalPrivacyControl)return;"
 		"var q=new URLSearchParams(location.search),b=new URLSearchParams();b.set('referrer',document.referrer||'');"
 		"try{b.set('user_tz',Intl.DateTimeFormat().resolvedOptions().timeZone)}catch(e){}"
 		f"{json.dumps(list(UTM_FIELDS))}.forEach(function(k){{var v=q.get('utm_'+k);if(v)b.set(k,v)}});"
+		f"{session_utm_script()}"
 		f"{visitor_id_script() if visitor_ids else ''}"
 		f"var u={json.dumps(endpoint)};if(navigator.sendBeacon)navigator.sendBeacon(u,b);"
 		"else fetch(u,{method:'POST',body:b,keepalive:true});}catch(e){}})();</script>"

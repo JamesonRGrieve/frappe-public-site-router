@@ -9,14 +9,14 @@ analytics.js_string, so no field can close the script."""
 
 import re
 
-from .analytics import js_string
+from .analytics import WEB_FORM_ACCEPT_PATH, js_string
 
 SCRIPT_URL = "https://challenges.cloudflare.com/turnstile/v0/api.js"
 VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
 # The hidden input Turnstile adds inside its widget, and the form field the page sends the token in.
 RESPONSE_FIELD = "cf-turnstile-response"
 # Frappe's Web Form submission endpoint (site_forms.accept overrides it on protected sites).
-ACCEPT_PATH = "/api/method/frappe.website.doctype.web_form.web_form.accept"
+ACCEPT_PATH = WEB_FORM_ACCEPT_PATH
 # Cloudflare site keys: "0x" then the key body (test keys are e.g. 1x00000000000000000000AA).
 SITE_KEY = re.compile(r"^[0-9]x[A-Za-z0-9_-]{10,64}$")
 # A token is at most 2048 characters (Cloudflare's documented limit).

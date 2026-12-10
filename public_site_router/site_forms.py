@@ -11,10 +11,12 @@ import requests
 from frappe import _
 from frappe.website.doctype.web_form.web_form import accept as frappe_accept
 
-from public_site_router import chrome, forms
+from public_site_router import analytics, chrome, forms
 from public_site_router.router import get_request_site, page_site_or_not_found
 
 VERIFY_TIMEOUT_SECONDS = 10
+# The CRM Lead field each kept UTM tag goes to (added by crm_multi_company; set only where it exists).
+LEAD_UTM_FIELDS = {tag: f"cmc_utm_{tag}" for tag in analytics.LEAD_UTM_FIELDS}
 
 
 def update_website_context(context):
@@ -67,4 +69,20 @@ def accept(web_form, data, *args, **kwargs):
 	site = get_request_site()
 	if site:
 		check_submission(site, frappe.form_dict)
+		frappe.flags.psr_lead_utm = analytics.lead_utm(frappe.form_dict, frappe.request.headers.get("Referer"))
 	return frappe_accept(web_form, data)
+
+
+def lead_before_insert(doc, method=None):
+	"""CRM Lead before_insert: a lead a Public Site form creates keeps the session's campaign, source and medium
+	(``accept`` read them) in crm_multi_company's cmc_utm_* fields, where those fields exist. This app never imports
+	crm_multi_company. Its own before_insert fills only the fields still empty (from the visitor's first tagged Web
+	Page View), so what the form posted wins whichever hook runs first."""
+	tags = frappe.flags.get("psr_lead_utm") or {}
+	if not tags:
+		return
+	meta = frappe.get_meta(doc.doctype)
+	for tag, value in tags.items():
+		field = LEAD_UTM_FIELDS[tag]
+		if meta.has_field(field):
+			doc.set(field, value)

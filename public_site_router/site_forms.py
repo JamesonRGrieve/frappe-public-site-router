@@ -69,7 +69,9 @@ def accept(web_form, data, *args, **kwargs):
 	site = get_request_site()
 	if site:
 		check_submission(site, frappe.form_dict)
-		frappe.flags.psr_lead_utm = analytics.lead_utm(frappe.form_dict, frappe.request.headers.get("Referer"))
+		frappe.flags.psr_lead_utm = analytics.lead_utm(
+			frappe.form_dict, frappe.request.headers.get("Referer")
+		)
 	return frappe_accept(web_form, data)
 
 

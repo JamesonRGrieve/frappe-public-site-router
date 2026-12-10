@@ -23,7 +23,11 @@ class TestLeadUtm:
 	def test_posted_tags_win_over_the_referer(self):
 		form = {"utm_campaign": " spring ", "utm_source": "news", "utm_medium": "EMAIL", "utm_content": "x"}
 		referer = "https://www.zephyrex.test/contact?utm_campaign=other"
-		assert analytics.lead_utm(form, referer) == {"campaign": "spring", "source": "news", "medium": "email"}
+		assert analytics.lead_utm(form, referer) == {
+			"campaign": "spring",
+			"source": "news",
+			"medium": "email",
+		}
 
 	def test_the_referers_tags_when_nothing_was_posted(self):
 		referer = "https://www.zephyrex.test/contact?utm_source=Google&utm_medium=CPC&utm_term=x"
@@ -79,7 +83,11 @@ def run(search="", *, stored=None, dnt=False, body="email=a%40b.test"):
 class TestTrackerInNode:
 	def test_a_tagged_landing_is_kept_and_posted_with_the_form(self):
 		result = run("?utm_campaign=spring&utm_source=news&utm_medium=email&utm_content=hero")
-		assert json.loads(result["store"]["psr_utm"]) == {"campaign": "spring", "source": "news", "medium": "email"}
+		assert json.loads(result["store"]["psr_utm"]) == {
+			"campaign": "spring",
+			"source": "news",
+			"medium": "email",
+		}
 		form, other = result["sent"]
 		assert form == [ACCEPT, "email=a%40b.test&utm_campaign=spring&utm_source=news&utm_medium=email"]
 		assert other == ["/api/method/other", "a=1"]

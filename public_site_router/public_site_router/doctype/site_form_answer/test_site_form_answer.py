@@ -26,9 +26,8 @@ ROWS = [
 ]
 
 
-def make_web_form(list_table: bool, login_required: bool = False):
-	if frappe.db.exists("Web Form", FORM):
-		frappe.delete_doc("Web Form", FORM, force=True)
+def make_web_form(list_table: bool, login_required: bool = False) -> str:
+	"""A published guest Web Form on ToDo; returns its name (Frappe names a Web Form itself, not by title)."""
 	fields = [{"fieldname": "description", "fieldtype": "Text Editor", "label": "Description"}]
 	if list_table:
 		fields.append(
@@ -39,18 +38,22 @@ def make_web_form(list_table: bool, login_required: bool = False):
 				"label": "Form answers",
 			}
 		)
-	return frappe.get_doc(
-		{
-			"doctype": "Web Form",
-			"title": FORM,
-			"route": "_test-site-form-answers",
-			"doc_type": "ToDo",
-			"published": 1,
-			"login_required": int(login_required),
-			"allow_multiple": 1,
-			"web_form_fields": fields,
-		}
-	).insert(ignore_permissions=True)
+	return (
+		frappe.get_doc(
+			{
+				"doctype": "Web Form",
+				"title": FORM,
+				"route": "_test-site-form-answers",
+				"doc_type": "ToDo",
+				"published": 1,
+				"login_required": int(login_required),
+				"allow_multiple": 1,
+				"web_form_fields": fields,
+			}
+		)
+		.insert(ignore_permissions=True)
+		.name
+	)
 
 
 class TestTableField(FrappeTestCase):
@@ -111,9 +114,9 @@ class TestGuestSubmission(FrappeTestCase):
 		frappe.set_user("Administrator")
 		frappe.db.rollback()
 
-	def submit(self, data):
+	def submit(self, form, data):
 		frappe.set_user("Guest")
-		return site_forms.accept(FORM, json.dumps(data))
+		return site_forms.accept(form, json.dumps(data))
 
 	def saved_rows(self, name):
 		frappe.set_user("Administrator")
@@ -121,16 +124,16 @@ class TestGuestSubmission(FrappeTestCase):
 		return [{k: r.get(k) for k in ("question", "answer", "form", "page")} for r in rows]
 
 	def test_a_guest_submission_keeps_every_row(self):
-		make_web_form(list_table=True)
-		doc = self.submit({"description": "lead", site_form_answers.TABLE_FIELD: ROWS})
+		form = make_web_form(list_table=True)
+		doc = self.submit(form, {"description": "lead", site_form_answers.TABLE_FIELD: ROWS})
 		self.assertEqual(self.saved_rows(doc.name), ROWS)
 
 	def test_rows_are_dropped_when_the_form_does_not_list_the_table(self):
-		make_web_form(list_table=False)
-		doc = self.submit({"description": "lead", site_form_answers.TABLE_FIELD: ROWS})
+		form = make_web_form(list_table=False)
+		doc = self.submit(form, {"description": "lead", site_form_answers.TABLE_FIELD: ROWS})
 		self.assertEqual(self.saved_rows(doc.name), [])
 
 	def test_a_login_only_form_refuses_a_guest(self):
-		make_web_form(list_table=True, login_required=True)
-		with self.assertRaises(frappe.ValidationError):
-			self.submit({"description": "lead", site_form_answers.TABLE_FIELD: ROWS})
+		form = make_web_form(list_table=True, login_required=True)
+		with self.assertRaisesRegex(frappe.ValidationError, "login"):
+			self.submit(form, {"description": "lead", site_form_answers.TABLE_FIELD: ROWS})

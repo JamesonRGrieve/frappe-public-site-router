@@ -44,6 +44,7 @@ class TestSiteSeoFiles(FrappeTestCase):
 
 	def tearDown(self):
 		on_host(None)
+		frappe.local.path = None
 		frappe.db.rollback()
 		clear_site_map()
 
@@ -67,6 +68,13 @@ class TestSiteSeoFiles(FrappeTestCase):
 	def test_no_bing_code_is_a_404(self):
 		with self.assertRaises(frappe.PageDoesNotExistError):
 			site_seo.bing_site_auth_xml()
+
+	def test_a_page_without_meta_tags_still_gets_its_canonical_link(self):
+		frappe.local.path = "zx/about"
+		context = frappe._dict(head_html="")
+		site_seo.update_website_context(context)
+		self.assertIn('<link rel="canonical" href="https://zephyrex.test/about">', context.head_html)
+		self.assertNotIn("metatags", context)
 
 	def test_a_doctype_that_is_not_installed_publishes_nothing(self):
 		self.assertEqual(site_seo.published("_Test Doctype Never Installed", {}), [])

@@ -469,9 +469,14 @@ class TestSiteEditors(FrappeTestCase):
 		from unittest.mock import patch
 
 		as_user(MANAGER)
-		with patch("builder.api.sync_component") as sync_component:
+		with (
+			patch("builder.api.sync_component") as sync_component,
+			patch("builder.api.get_component_data", return_value={}) as get_component_data,
+		):
 			site_editors.sync_component("other-test-anything")
+			site_editors.get_component_data("other-test-anything", "{}", "data.x = 1")
 		sync_component.assert_called_once_with("other-test-anything")
+		get_component_data.assert_called_once_with("other-test-anything", "{}", "data.x = 1")
 
 	def test_reorder_client_scripts_checks_each_rows_page(self):
 		from unittest.mock import patch

@@ -111,7 +111,9 @@ def test_enforced_frame_ancestors_replaces_x_frame_options(load):
 	response = Response()
 	router.security_headers(response, None)
 	assert "X-Frame-Options" not in response.headers
-	assert "frame-ancestors https://kiosk.example.test" in response.headers["Content-Security-Policy"]
+	policy = response.headers["Content-Security-Policy"]
+	(ancestors,) = [d for d in policy.split("; ") if d.startswith("frame-ancestors ")]
+	assert "https://kiosk.example.test" in ancestors.split()
 
 
 def test_signed_in_on_a_site_with_frappes_scripts_keeps_its_cookies_readable(load):

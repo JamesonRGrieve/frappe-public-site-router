@@ -56,8 +56,6 @@ def _repo_path(value: str) -> str | None:
 	if "?" in path:
 		path, query = path.split("?", 1)
 	path = posixpath.normpath("/" + path.lstrip("/")).lstrip("/")
-	if path == ".":
-		path = ""
 	suffix = (f"?{query}" if query else "") + (f"#{rest}" if rest else "")
 	return path + suffix
 

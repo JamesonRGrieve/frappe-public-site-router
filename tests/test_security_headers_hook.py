@@ -104,6 +104,31 @@ def test_enforce(load):
 	assert "object-src 'none'" in response.headers["Content-Security-Policy"]
 
 
+def test_enforced_frame_ancestors_replaces_x_frame_options(load):
+	router, _ = load(
+		Site(security_headers=1, csp_mode="Enforce", csp_sources="frame-ancestors https://kiosk.example.test")
+	)
+	response = Response()
+	router.security_headers(response, None)
+	assert "X-Frame-Options" not in response.headers
+	assert "frame-ancestors https://kiosk.example.test" in response.headers["Content-Security-Policy"]
+
+
+def test_signed_in_on_a_site_with_frappes_scripts_keeps_its_cookies_readable(load):
+	router, frappe = load(Site(security_headers=1), user="editor@example.com")
+	router.security_headers(Response(), None)
+	cookies = frappe.local.cookie_manager.cookies
+	assert not any(cookies[n]["httponly"] for n in ("system_user", "full_name", "user_id", "user_lang"))
+
+
+def test_a_response_without_a_cookie_manager_still_gets_its_headers(load):
+	router, frappe = load(Site(security_headers=1))
+	frappe.local.cookie_manager = None
+	response = Response()
+	router.security_headers(response, None)
+	assert "X-Frame-Options" in response.headers
+
+
 def test_security_headers_off_does_nothing(load):
 	router, frappe = load(Site(security_headers=0, csp_mode="Enforce"))
 	response = Response()

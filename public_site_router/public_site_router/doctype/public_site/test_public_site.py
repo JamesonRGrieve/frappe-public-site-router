@@ -56,10 +56,10 @@ def make_site(name, prefix, domains, company=None, webshop_store=None, blog_cate
 
 
 def make_web_page(route, title):
-	if not frappe.db.exists("Web Page", {"route": route}):
-		frappe.get_doc(
-			{"doctype": "Web Page", "title": title, "route": route, "published": 1, "main_section": title}
-		).insert()
+	frappe.db.delete("Web Page", {"route": route})
+	frappe.get_doc(
+		{"doctype": "Web Page", "title": title, "route": route, "published": 1, "main_section": title}
+	).insert()
 
 
 class TestPublicSiteRouting(FrappeTestCase):
@@ -119,6 +119,27 @@ class TestPublicSiteRouting(FrappeTestCase):
 		on_host("zephyrex.test")
 		with self.assertRaises(frappe.PageDoesNotExistError):
 			resolve_path("zx/home")
+
+	def test_a_missing_page_is_the_sites_own_not_found_page(self):
+		make_web_page("zx/not-found", "ZX Not Found")
+		frappe.db.set_value("Public Site", ZX, "not_found_route", "not-found")
+		clear_site_map()
+		on_host("zephyrex.test")
+		for path in ("no-such-page", "not-found"):
+			# the Not Found page is never a page of its own: at its own address it is a 404 too
+			self.assertEqual(resolve_path(path), "zx/not-found", path)
+			self.assertTrue(frappe.local.flags.public_site_not_found, path)
+
+	def test_nothing_is_routed_before_the_table_exists(self):
+		from unittest.mock import patch
+
+		from public_site_router.router import get_site_map
+
+		clear_site_map()
+		with patch.object(frappe.db, "table_exists", return_value=False):
+			self.assertIsNone(get_request_site())
+			self.assertEqual(get_site_map(), {"hosts": {}, "closed_hosts": {}, "prefixes": {}})
+		clear_site_map()
 
 	def test_technical_routes_pass_through(self):
 		on_host("zephyrex.test")
@@ -231,20 +252,20 @@ class TestPublicSiteRouting(FrappeTestCase):
 			make_site("_Test Bad Prefix Site", "two/segments", ["bad.test"])
 
 	def test_web_form_and_sub_pages_map_into_site_prefix(self):
-		if not frappe.db.exists("Web Form", {"route": "zx/contact"}):
-			frappe.get_doc(
-				{
-					"doctype": "Web Form",
-					"title": "_Test ZX Contact",
-					"route": "zx/contact",
-					"doc_type": "ToDo",
-					"module": "Website",
-					"published": 1,
-					"web_form_fields": [
-						{"fieldname": "description", "fieldtype": "Text", "label": "Description"}
-					],
-				}
-			).insert()
+		frappe.db.delete("Web Form", {"route": "zx/contact"})
+		frappe.get_doc(
+			{
+				"doctype": "Web Form",
+				"title": "_Test ZX Contact",
+				"route": "zx/contact",
+				"doc_type": "ToDo",
+				"module": "Website",
+				"published": 1,
+				"web_form_fields": [
+					{"fieldname": "description", "fieldtype": "Text", "label": "Description"}
+				],
+			}
+		).insert()
 		on_host("zephyrex.test")
 		self.assertEqual(resolve_path("contact"), "zx/contact")
 		self.assertEqual(resolve_path("contact/new"), "zx/contact/new")
@@ -305,10 +326,10 @@ class TestPublicSiteBlog(FrappeTestCase):
 
 	def setUp(self):
 		frappe.set_user("Administrator")
-		if not frappe.db.exists("Blogger", "_test-blogger"):
-			frappe.get_doc(
-				{"doctype": "Blogger", "short_name": "_test-blogger", "full_name": "Test Blogger"}
-			).insert()
+		frappe.db.delete("Blogger", {"name": "_test-blogger"})
+		frappe.get_doc(
+			{"doctype": "Blogger", "short_name": "_test-blogger", "full_name": "Test Blogger"}
+		).insert()
 		self.hub_category = self.category("_Test Hub Blog")
 		self.zx_category = self.category("_Test ZX Blog")
 		make_site(ZX, "zx", ["zephyrex.test"], blog_category=self.zx_category)
@@ -334,19 +355,19 @@ class TestPublicSiteBlog(FrappeTestCase):
 
 	@staticmethod
 	def post(route, category, published=1):
-		if not frappe.db.exists("Blog Post", {"route": route}):
-			frappe.get_doc(
-				{
-					"doctype": "Blog Post",
-					"title": f"_Test {route}",
-					"route": route,
-					"blog_category": category,
-					"blogger": "_test-blogger",
-					"content_type": "HTML",
-					"content_html": f"<p>{route}</p>",
-					"published": published,
-				}
-			).insert()
+		frappe.db.delete("Blog Post", {"route": route})
+		frappe.get_doc(
+			{
+				"doctype": "Blog Post",
+				"title": f"_Test {route}",
+				"route": route,
+				"blog_category": category,
+				"blogger": "_test-blogger",
+				"content_type": "HTML",
+				"content_html": f"<p>{route}</p>",
+				"published": published,
+			}
+		).insert()
 
 	def test_sitemap_lists_the_listing_and_own_published_posts(self):
 		on_host("3shub.test")
@@ -434,26 +455,25 @@ class TestPublicSiteWebshop(FrappeTestCase):
 			(ZX_STORE, "_Test Company", "_Test Price List India"),
 			(HUB_STORE, "_Test Company 1", "_Test Price List"),
 		):
-			if not frappe.db.exists("Webshop Store", store):
-				frappe.get_doc(
-					{
-						"doctype": "Webshop Store",
-						"store_name": store,
-						"enabled": 1,
-						"company": company,
-						"price_list": price_list,
-						"default_customer_group": "_Test Customer Group",
-						"quotation_series": "_T-Quotation-",
-					}
-				).insert()
+			frappe.db.delete("Webshop Store", {"name": store})
+			frappe.get_doc(
+				{
+					"doctype": "Webshop Store",
+					"store_name": store,
+					"enabled": 1,
+					"company": company,
+					"price_list": price_list,
+					"default_customer_group": "_Test Customer Group",
+					"quotation_series": "_T-Quotation-",
+				}
+			).insert()
 		make_site(ZX, "zx", ["zephyrex.test"], company="_Test Company", webshop_store=ZX_STORE)
 		make_site(HUB, "3sh", ["3shub.test"], company="_Test Company 1", webshop_store=HUB_STORE)
 		clear_site_map()
 
 		def web_item(item_code, store):
-			name = frappe.db.get_value("Website Item", {"item_code": item_code})
-			if not name:
-				name = make_website_item(frappe.get_cached_doc("Item", item_code))[0]
+			frappe.db.delete("Website Item", {"item_code": item_code})
+			name = make_website_item(frappe.get_cached_doc("Item", item_code))[0]
 			frappe.db.set_value("Website Item", name, {"webshop_store": store, "published": 1})
 			return name
 

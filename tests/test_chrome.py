@@ -95,7 +95,21 @@ class TestWrapMain:
 		assert out.replace('<main id="main">', "").replace("</main>", "") == html
 
 
+	def test_stray_and_void_end_tags_are_ignored(self):
+		# A closing tag with nothing open, or one for a void element, neither ends a block nor opens one.
+		block = "<div data-main-content>A<br></br></div>"
+		html = HEADER + "</div>" + block + FOOTER
+		assert chrome.wrap_main(html) == f'{HEADER}</div><main id="main">{block}</main>{FOOTER}'
+
+
 class TestHeroPreload:
+	def test_srcset_without_sizes(self):
+		html = '<img src="/files/a.webp" srcset="/files/a-480w.webp 480w" fetchpriority="high">'
+		assert chrome.hero_preload(html) == (
+			'<link rel="preload" as="image" href="/files/a.webp" imagesrcset="/files/a-480w.webp 480w" '
+			'fetchpriority="high">'
+		)
+
 	def test_first_high_priority_image_with_its_candidates(self):
 		html = (
 			'<img src="/files/logo.svg" alt="">'

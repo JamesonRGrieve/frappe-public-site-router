@@ -48,8 +48,7 @@ def as_guest():
 
 
 def make_app_host(host, app_route, login_host=LOGIN_HOST, enabled=1):
-	if frappe.db.exists("App Host", host):
-		frappe.delete_doc("App Host", host, force=True)
+	frappe.db.delete("App Host", {"name": host})
 	return frappe.get_doc(
 		{
 			"doctype": "App Host",
@@ -383,3 +382,39 @@ class TestAppHost(FrappeTestCase):
 		app_hosts.update_website_context(context)
 		self.assertIs(context.boot, boot)
 		self.assertEqual(context.boot.app_data[0]["app_route"], "/crm")
+
+	def test_boot_without_app_lists_is_left_without_them(self):
+		on_request(LOGIN_HOST, "/desk")
+		context = frappe._dict(boot={"apps_data": {"apps": []}})
+		app_hosts.update_website_context(context)
+		self.assertNotIn("app_data", context.boot)
+		self.assertEqual(context.boot.apps_data, {"apps": []})
+
+	def test_frappes_app_menu_links_apps_on_their_hosts(self):
+		from unittest.mock import patch
+
+		on_request(LOGIN_HOST, "/crm")
+		apps = [{"name": "crm", "route": "/crm"}, {"name": "lms", "route": "/lms"}]
+		with patch.object(app_hosts, "frappe_get_apps", return_value=apps):
+			routes = [app["route"] for app in app_hosts.get_apps()]
+		self.assertEqual(routes, ["https://crm.apphost.test/crm", "/lms"])
+
+	def test_builders_app_menu_links_apps_on_their_hosts(self):
+		from unittest.mock import patch
+
+		on_request(HR_HOST, "/builder")
+		apps = [{"name": "crm", "route": "/crm"}, {"name": "frappe", "route": "/app"}]
+		with patch("builder.api.get_apps", return_value=apps):
+			routes = [app["route"] for app in app_hosts.get_builder_apps()]
+		self.assertEqual(routes, ["https://crm.apphost.test/crm", f"https://{LOGIN_HOST}/app"])
+
+	def test_no_token_has_no_payload(self):
+		self.assertIsNone(app_hosts.take_token(""))
+
+	def test_no_app_hosts_before_the_table_exists(self):
+		from unittest.mock import patch
+
+		app_hosts.clear_app_host_map()
+		with patch.object(frappe.db, "table_exists", return_value=False):
+			self.assertEqual(app_hosts.get_app_hosts(), {})
+		app_hosts.clear_app_host_map()

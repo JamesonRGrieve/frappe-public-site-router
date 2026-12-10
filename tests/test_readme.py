@@ -14,7 +14,7 @@ BASE = "https://git.zephyrex.dev/Zephyrex/frappe-licensing"
 class TestRepoBase:
 	@pytest.mark.parametrize(
 		"url",
-		[BASE, BASE + "/", BASE + ".git", " " + BASE + " "],
+		[BASE, BASE + "/", BASE + ".git", BASE + ".git.git", " " + BASE + " "],
 	)
 	def test_forge_repository(self, url):
 		assert readme.repo_base(url) == BASE

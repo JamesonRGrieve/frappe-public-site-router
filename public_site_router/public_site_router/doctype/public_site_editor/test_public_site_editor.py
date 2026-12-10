@@ -78,8 +78,7 @@ def make_component(component_id, **fields):
 
 
 def make_pattern(name):
-	if frappe.db.exists("Block Template", name):
-		frappe.delete_doc("Block Template", name, force=True)
+	frappe.db.delete("Block Template", {"name": name})
 	return frappe.get_doc(
 		{
 			"doctype": "Block Template",
@@ -87,6 +86,18 @@ def make_pattern(name):
 			"block": BLOCKS,
 			"category": "Structure",
 			"preview": "/files/p.png",
+		}
+	).insert()
+
+
+def make_script(name):
+	frappe.db.delete("Builder Client Script", {"name": name})
+	return frappe.get_doc(
+		{
+			"doctype": "Builder Client Script",
+			"name": name,
+			"script": "1",
+			"script_type": "JavaScript",
 		}
 	).insert()
 
@@ -263,15 +274,7 @@ class TestSiteEditors(FrappeTestCase):
 
 	def test_client_scripts_follow_the_pages_using_them(self):
 		for name, page in (("_test-own-script", self.own), ("_test-other-script", self.other)):
-			if not frappe.db.exists("Builder Client Script", name):
-				frappe.get_doc(
-					{
-						"doctype": "Builder Client Script",
-						"name": name,
-						"script": "1",
-						"script_type": "JavaScript",
-					}
-				).insert()
+			make_script(name)
 			doc = frappe.get_doc("Builder Page", page.name)
 			doc.append("client_scripts", {"builder_script": name})
 			doc.save()
@@ -367,3 +370,139 @@ class TestSiteEditors(FrappeTestCase):
 	def test_editor_listed_twice_is_refused(self):
 		with self.assertRaises(frappe.ValidationError):
 			make_site("_Test Editor Twice", "twice-test", "twice.psr.test", [EDITOR, EDITOR])
+
+	# ---- the rest of each gate ------------------------------------------------------------------------------------
+
+	def test_pattern_rights_follow_the_site(self):
+		make_pattern(f"{OWN} · Hero")
+		make_pattern(f"{OTHER} · Hero")
+		as_user(EDITOR)
+		self.assertTrue(frappe.has_permission("Block Template", "write", f"{OWN} · Hero"))
+		self.assertFalse(frappe.has_permission("Block Template", "write", f"{OTHER} · Hero"))
+
+	def test_editor_creates_and_saves_own_pattern(self):
+		as_user(EDITOR)
+		pattern = frappe.get_doc(
+			{
+				"doctype": "Block Template",
+				"template_name": f"{OWN} · Footer",
+				"block": BLOCKS,
+				"category": "Structure",
+				"preview": "/files/p.png",
+			}
+		).insert()
+		pattern.preview = "/files/q.png"
+		pattern.save()
+		self.assertEqual(frappe.db.get_value("Block Template", pattern.name, "preview"), "/files/q.png")
+
+	def test_editor_creates_and_saves_own_component(self):
+		as_user(EDITOR)
+		component = frappe.get_doc(
+			{
+				"doctype": "Builder Component",
+				"component_id": "own-test-footer",
+				"component_name": "x",
+				"block": BLOCKS,
+			}
+		).insert()
+		component.component_name = "Footer"
+		component.save()
+		saved = frappe.db.get_value("Builder Component", "own-test-footer", "component_name")
+		self.assertEqual(saved, "Footer")
+
+	def test_a_website_manager_may_use_any_client_script(self):
+		script = make_script("_test-unused-script")
+		as_user(MANAGER)
+		self.assertTrue(site_editors.script_permission(script))
+
+	def test_a_website_manager_reads_every_snapshot_and_an_editor_only_page_snapshots(self):
+		make_component("own-test-header")
+		snapshot = frappe.get_doc(
+			{
+				"doctype": "Builder Snapshot",
+				"reference_doctype": "Builder Component",
+				"reference_name": "own-test-header",
+				"data": "{}",
+			}
+		).insert(ignore_permissions=True)
+		as_user(MANAGER)
+		self.assertTrue(site_editors.snapshot_permission(snapshot))
+		as_user(EDITOR)
+		self.assertFalse(site_editors.snapshot_permission(snapshot))
+
+	def test_editor_may_set_a_plain_canonical_url_but_no_template_code(self):
+		as_user(EDITOR)
+		page = frappe.get_doc("Builder Page", self.own.name)
+		page.canonical_url = "https://own.psr.test/elsewhere"
+		page.save()
+		page.canonical_url = "https://own.psr.test/{{ frappe.session.user }}"
+		with self.assertRaises(frappe.PermissionError):
+			page.save()
+
+	def test_before_request_without_a_request_does_nothing(self):
+		previous = getattr(frappe.local, "request", None)
+		frappe.local.request = None
+		try:
+			as_user(EDITOR)
+			site_editors.before_request()
+		finally:
+			frappe.local.request = previous
+
+	def test_builder_methods_run_for_permitted_documents(self):
+		from unittest.mock import patch
+
+		make_component("own-test-header")
+		as_user(EDITOR)
+		with (
+			patch("builder.api.update_page_folder") as update_page_folder,
+			patch("builder.api.sync_component") as sync_component,
+			patch("builder.api.get_component_data", return_value={"x": 1}) as get_component_data,
+		):
+			site_editors.update_page_folder(json.dumps([self.own.name]), "Own folder")
+			site_editors.sync_component("own-test-header")
+			self.assertEqual(site_editors.get_component_data("own-test-header", "{}"), {"x": 1})
+		update_page_folder.assert_called_once_with([self.own.name], "Own folder")
+		sync_component.assert_called_once_with("own-test-header")
+		get_component_data.assert_called_once_with("own-test-header", "{}", None)
+
+	def test_a_website_manager_skips_the_checks(self):
+		from unittest.mock import patch
+
+		as_user(MANAGER)
+		with patch("builder.api.sync_component") as sync_component:
+			site_editors.sync_component("other-test-anything")
+		sync_component.assert_called_once_with("other-test-anything")
+
+	def test_reorder_client_scripts_checks_each_rows_page(self):
+		from unittest.mock import patch
+
+		make_script("_test-order-script")
+		rows = {}
+		for page in (self.own, self.other):
+			doc = frappe.get_doc("Builder Page", page.name)
+			doc.append("client_scripts", {"builder_script": "_test-order-script"})
+			doc.save()
+			rows[page.name] = doc.client_scripts[-1].name
+		as_user(EDITOR)
+		with patch("builder.api.reorder_client_scripts") as reorder:
+			site_editors.reorder_client_scripts(json.dumps([rows[self.own.name]]))
+			with self.assertRaises(frappe.PermissionError):
+				site_editors.reorder_client_scripts([rows[self.other.name]])
+			with self.assertRaises(frappe.ValidationError):
+				site_editors.reorder_client_scripts(["no-such-row"])
+		reorder.assert_called_once_with([rows[self.own.name]])
+		as_user(MANAGER)
+		with patch("builder.api.reorder_client_scripts") as reorder:
+			site_editors.reorder_client_scripts(["no-such-row"])
+		reorder.assert_called_once_with(["no-such-row"])
+
+	def test_ensure_role_restores_the_role_and_its_rights(self):
+		from unittest.mock import patch
+
+		frappe.db.delete("Custom DocPerm", {"parent": "Builder Page", "role": "Site Editor"})
+		frappe.db.delete("Role", {"name": "Site Editor"})
+		with patch.dict(site_editors.ROLE_PERMISSIONS, {"_Test Doctype Never Installed": ("read",)}):
+			site_editors.ensure_role()
+		self.assertTrue(frappe.db.exists("Role", "Site Editor"))
+		self.assertTrue(frappe.db.exists("Custom DocPerm", {"parent": "Builder Page", "role": "Site Editor"}))
+		self.assertFalse(frappe.db.exists("Custom DocPerm", {"parent": "_Test Doctype Never Installed"}))

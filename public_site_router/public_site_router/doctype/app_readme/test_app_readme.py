@@ -42,8 +42,7 @@ class FakeResponse:
 
 
 def make_readme(enabled=1, **fields):
-	if frappe.db.exists("App Readme", APP):
-		frappe.delete_doc("App Readme", APP, force=True)
+	frappe.db.delete("App Readme", {"name": APP})
 	with patch.object(app_readmes, "queue_refresh"):
 		doc = frappe.get_doc(
 			{
@@ -102,8 +101,7 @@ class TestAppReadme(FrappeTestCase):
 			make_readme(app="a/b")
 
 	def test_new_readme_queues_a_fetch(self):
-		if frappe.db.exists("App Readme", APP):
-			frappe.delete_doc("App Readme", APP, force=True)
+		frappe.db.delete("App Readme", {"name": APP})
 		with patch.object(app_readmes, "queue_refresh") as queued:
 			frappe.get_doc(
 				{"doctype": "App Readme", "app": APP, "title": "Test App", "repo_url": REPO}
@@ -163,6 +161,41 @@ class TestAppReadme(FrappeTestCase):
 			app_readmes.refresh_all()
 		get.assert_not_called()
 
+	def test_refresh_of_an_unknown_readme_fails(self):
+		self.assertEqual(app_readmes.refresh("no-such-readme-app"), "failed")
+
+	def test_refresh_all_commits_each_readme(self):
+		make_readme()
+		with (
+			patch.object(app_readmes, "refresh") as refresh,
+			patch.object(frappe.db, "commit") as commit,
+		):
+			app_readmes.refresh_all()
+		refresh.assert_called_once_with(APP)
+		commit.assert_called_once_with()
+
+	def test_refresh_all_rolls_back_and_logs_a_failure(self):
+		make_readme()
+		with (
+			patch.object(app_readmes, "refresh", side_effect=RuntimeError("broken")),
+			patch.object(frappe.db, "rollback") as rollback,
+			patch.object(frappe, "log_error") as log_error,
+		):
+			app_readmes.refresh_all()
+		rollback.assert_called_once_with()
+		self.assertEqual(log_error.call_args.kwargs["title"], f"App Readme refresh failed: {APP}")
+
+	def test_queue_refresh_enqueues_one_job_per_app(self):
+		with patch.object(frappe, "enqueue") as enqueue:
+			app_readmes.queue_refresh(APP)
+		self.assertEqual(enqueue.call_args.args, ("public_site_router.app_readmes.refresh",))
+		self.assertEqual(enqueue.call_args.kwargs["job_id"], f"app_readme_refresh::{APP}")
+		self.assertEqual(enqueue.call_args.kwargs["name"], APP)
+		self.assertTrue(enqueue.call_args.kwargs["deduplicate"])
+
+	def test_a_repository_url_off_the_forge_is_not_the_pushed_one(self):
+		self.assertFalse(app_readmes._same_repo("https://github.com/frappe/frappe", REPO))
+
 	# Webhook
 
 	def push(self, ref="refs/heads/main", repo=REPO, secret=SECRET, signature=None):
@@ -192,6 +225,12 @@ class TestAppReadme(FrappeTestCase):
 		result, queued = self.push(repo="https://git.zephyrex.dev/Zephyrex/other")
 		self.assertEqual(result, {"queued": []})
 		queued.assert_not_called()
+
+	def test_signed_body_that_is_not_json_ignored(self):
+		frappe.conf[app_readmes.SECRET_KEY] = SECRET
+		body = b"not json"
+		on_post(body, {"X-Forgejo-Signature": sign(body)})
+		self.assertEqual(app_readmes.forgejo_push(), {"queued": []})
 
 	def test_bad_signature_refused(self):
 		make_readme()

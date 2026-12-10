@@ -36,10 +36,14 @@ SITE=psr.test
 # The app's required_apps beyond frappe, erpnext and payments, in install order, one "name url sha" per entry: each is
 # fetched at depth 1 by its full commit id, installed --no-deps, and installed on the site before the app. Zephyrex
 # apps come from https://git.zephyrex.dev/Zephyrex/<repo>.git, at the commit prod runs (or the batch pins).
-DEPS=()
+DEPS=(
+	"blog https://github.com/frappe/blog a88363cb5624f8534c1d5c7a543ab329dfa25d80"
+	"builder https://github.com/frappe/builder 37e958bc4f801d06d0438c21b97b42c45c4eaa51"
+	"webshop https://git.zephyrex.dev/Zephyrex/frappe-webshop.git cc0462337b2b3f59693277db2cbc19fd977b737d"
+)
 # The runtime requirements the app and its DEPS declare (pyproject dependencies), which their --no-deps installs
 # leave out: one exact pin per entry at the version prod's env runs, `name==x.y.z`. Frappe CRM needs twilio==8.5.0.
-RUNTIME_PIP=()
+RUNTIME_PIP=("jsmin==3.0.1" "csscompressor==0.9.5" "pandas==2.3.3" "duckdb==1.4.3" "litellm==1.95.0")
 # Packages only the tests need (fakes of outside services and the like), never the app's runtime dependencies: one
 # exact pin per entry, `name==x.y.z` (extras allowed, `name[extra]==x.y.z`), installed beside the test tools.
 TEST_PIP=()
@@ -47,7 +51,7 @@ TEST_PIP=()
 # empty for none. It runs after the site tests in the bench's env, under the same rc file; its coverage is combined
 # with the site tests' and the floor applies to the combined data (Testing Standard: a pure suite counting through a
 # combined report). Proven in crm_deal_desk 481a06d and three more of Frappe Dealer Sales' apps.
-PURE_TESTS=
+PURE_TESTS=tests
 # --------------------------------------------------------------------------------------------------------------------
 BENCH_DIR=/home/frappe/frappe-bench
 DB_ROOT_PASSWORD=ci-root

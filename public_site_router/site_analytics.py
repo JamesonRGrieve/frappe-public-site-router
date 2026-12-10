@@ -26,6 +26,7 @@ WEB_PAGE_VIEW_FIELDS = {
 			"insert_after": "path",
 			"read_only": 1,
 			"in_standard_filter": 1,
+			"module": "Public Site Router",
 		}
 	]
 }

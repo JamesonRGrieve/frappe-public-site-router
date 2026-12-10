@@ -5,11 +5,17 @@ from public_site_router.site_form_answers import split_message
 
 
 def test_labelled_lines_become_rows_and_unlabelled_lines_continue_the_answer():
-	message = ("Form: Tech donation\nPage: /send-gear\nZIP code: 49534\nDescription & condition: Dell laptops\n"
-		"Two need RAM.\nApprox. quantity: 10")
+	message = (
+		"Form: Tech donation\nPage: /send-gear\nZIP code: 49534\nDescription & condition: Dell laptops\n"
+		"Two need RAM.\nApprox. quantity: 10"
+	)
 	assert split_message(message) == [
-		("Form", "Tech donation"), ("Page", "/send-gear"), ("ZIP code", "49534"),
-		("Description & condition", "Dell laptops\nTwo need RAM."), ("Approx. quantity", "10")]
+		("Form", "Tech donation"),
+		("Page", "/send-gear"),
+		("ZIP code", "49534"),
+		("Description & condition", "Dell laptops\nTwo need RAM."),
+		("Approx. quantity", "10"),
+	]
 
 
 def test_empty_answers_and_text_before_any_label_are_dropped():

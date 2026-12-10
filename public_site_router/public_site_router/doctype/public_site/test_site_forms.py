@@ -138,4 +138,6 @@ class TestStandalonePages(FrappeTestCase):
 		html = '<div data-main-content><img src="/files/hero.webp" fetchpriority="high"></div>'
 		context = self.context(page_builder_html=html)
 		self.assertEqual(context.page_builder_html, f'<main id="main">{html}</main>')
-		self.assertTrue(context.head_html.startswith('<link rel="preload" as="image" href="/files/hero.webp"'))
+		self.assertTrue(
+			context.head_html.startswith('<link rel="preload" as="image" href="/files/hero.webp"')
+		)

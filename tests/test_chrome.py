@@ -94,7 +94,6 @@ class TestWrapMain:
 		assert '<main id="main"><section data-main-content>A<br>B</section></main><script>' in out
 		assert out.replace('<main id="main">', "").replace("</main>", "") == html
 
-
 	def test_stray_and_void_end_tags_are_ignored(self):
 		# A closing tag with nothing open, or one for a void element, neither ends a block nor opens one.
 		block = "<div data-main-content>A<br></br></div>"

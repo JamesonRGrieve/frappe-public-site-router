@@ -33,6 +33,28 @@ class TestPublicSiteValidation(FrappeTestCase):
 		self.assertEqual(site.not_found_route, "val/not-found")
 		self.assertEqual(site.privacy_route, "val/privacy")
 
+	def test_migrate_backfills_the_primary_domain_once(self):
+		from public_site_router.public_site_router.doctype.public_site.public_site import (
+			backfill_primary_domains,
+		)
+		from public_site_router.public_site_router.doctype.public_site.test_public_site import make_site
+
+		site = make_site("_Test Backfill Site", "bfill", ["bfill.test", "www.bfill.test"])
+		frappe.db.set_value("Public Site", site.name, "primary_domain", None, update_modified=False)
+		backfill_primary_domains()
+		self.assertEqual(frappe.db.get_value("Public Site", site.name, "primary_domain"), "bfill.test")
+		modified = frappe.db.get_value("Public Site", site.name, "modified")
+		with patch.object(frappe.db, "set_value") as set_value:
+			backfill_primary_domains()
+		self.assertNotIn(site.name, [call.args[1] for call in set_value.call_args_list])
+		self.assertEqual(frappe.db.get_value("Public Site", site.name, "modified"), modified)
+
+	def test_the_first_domain_is_the_primary_domain(self):
+		site = unsaved_site(domains=[{"domain": "WWW.Primary.test"}, {"domain": "second.test"}])
+		site.validate()
+		self.assertEqual(site.primary_domain, site.domains[0].domain)
+		self.assertNotEqual(site.primary_domain, "second.test")
+
 	def test_a_route_field_must_be_a_route(self):
 		for field in ("not_found_route", "privacy_route"):
 			with self.assertRaises(frappe.ValidationError, msg=field):

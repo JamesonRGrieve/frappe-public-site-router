@@ -11,6 +11,7 @@
   "enabled",
   "company",
   "column_break_site",
+  "primary_domain",
   "route_prefix",
   "home_route",
   "webshop_store",
@@ -51,7 +52,6 @@
   {
    "fieldname": "site_name",
    "fieldtype": "Data",
-   "in_list_view": 1,
    "label": "Site Name",
    "reqd": 1,
    "unique": 1
@@ -60,7 +60,6 @@
    "default": "1",
    "fieldname": "enabled",
    "fieldtype": "Check",
-   "in_list_view": 1,
    "label": "Enabled"
   },
   {
@@ -76,7 +75,15 @@
    "fieldtype": "Column Break"
   },
   {
-   "description": "First route segment this site's pages live under: the primary domain with its dots as hyphens, e.g. zephyrex-ca: the page routed zephyrex-ca/about serves zephyrex.ca/about.",
+   "fieldname": "primary_domain",
+   "fieldtype": "Data",
+   "label": "Primary Domain",
+   "read_only": 1,
+   "in_list_view": 1,
+   "description": "The first domain in Domains: the site's canonical host."
+  },
+  {
+   "description": "First route segment of this site's pages: the primary domain with dots as hyphens (zephyrex-ca).",
    "fieldname": "route_prefix",
    "fieldtype": "Data",
    "in_list_view": 1,
@@ -93,13 +100,13 @@
    "reqd": 1
   },
   {
-   "description": "Name of the Webshop Store (frappe-webshop fork) that sells on this site, if any.",
+   "description": "The Webshop Store that sells on this site, if any. Checked on save.",
    "fieldname": "webshop_store",
    "fieldtype": "Data",
    "label": "Webshop Store"
   },
   {
-   "description": "Name of the Blog Category (blog app) this site publishes, if any. Its posts serve at /<post route> and / serves the category's listing instead of the home route.",
+   "description": "The Blog Category this site publishes, if any. Checked on save; / then lists its posts.",
    "fieldname": "blog_category",
    "fieldtype": "Data",
    "label": "Blog Category"
@@ -121,7 +128,7 @@
    "fieldtype": "Section Break",
    "label": "Editors",
    "collapsible": 1,
-   "description": "Users who edit this site in Builder. Give each the Site Editor role: they then see and change only the pages, components and patterns of the sites that list them."
+   "description": "Users who edit this site in Builder. With the Site Editor role they see only their sites' pages."
   },
   {
    "fieldname": "editors",
@@ -135,28 +142,28 @@
    "label": "Branding"
   },
   {
-   "description": "Square PNG (at least 180×180) shown in browser tabs and as the home-screen icon on this site's pages. Empty: the Website Settings favicon.",
+   "description": "Square PNG, at least 180×180. Empty: the Website Settings favicon.",
    "fieldname": "favicon",
    "fieldtype": "Attach Image",
    "label": "Favicon"
   },
   {
    "default": "0",
-   "description": "This site's Web Pages bring all their own CSS and JavaScript: leave Frappe's website stylesheets and scripts (the Frappe, ERPNext, webshop and blog bundles, website_script.js, icon sprites), its standard footer and its page wrapper out of them, so they load only what they need. Login, webshop and Not Found pages keep Frappe's.",
+   "description": "Leave Frappe's website CSS, scripts, footer and wrapper out of this site's Web Pages. Login, webshop and Not Found pages keep them.",
    "fieldname": "standalone_pages",
    "fieldtype": "Check",
    "label": "Standalone Pages"
   },
   {
    "default": "0",
-   "description": "Every response on this site's hosts carries Strict-Transport-Security (one year, no subdomains, no preload), X-Content-Type-Options: nosniff, X-Frame-Options: SAMEORIGIN and Referrer-Policy: strict-origin-when-cross-origin, unless it already sets them. Browsers remember HSTS for a year: only turn it on for a site served over HTTPS for good.",
+   "description": "Send HSTS (one year), nosniff, SAMEORIGIN framing and a strict referrer policy on this site's hosts. Only for a site served over HTTPS for good: browsers remember HSTS.",
    "fieldname": "security_headers",
    "fieldtype": "Check",
    "label": "Security Headers"
   },
   {
    "depends_on": "security_headers",
-   "description": "Content-Security-Policy for every response on this site's hosts, built from the site's own integrations (Google Analytics, Matomo, Turnstile) plus Extra CSP Sources. Start with Report only: browsers report what the policy would block without blocking it. Switch to Enforce once every page loads with no violation.",
+   "description": "Content-Security-Policy from the site's integrations plus Extra CSP Sources. Start with Report only; Enforce once pages load with no violation.",
    "fieldname": "csp_mode",
    "fieldtype": "Select",
    "label": "Content Security Policy",
@@ -164,7 +171,7 @@
   },
   {
    "depends_on": "csp_mode",
-   "description": "Origins this site loads beyond its own, its fonts and its switched-on integrations: one line per directive, e.g. <code>img-src https://images.example.com</code> or <code>frame-src https://www.youtube-nocookie.com</code>.",
+   "description": "Extra origins, one directive per line, e.g. <code>img-src https://images.example.com</code>.",
    "fieldname": "csp_sources",
    "fieldtype": "Small Text",
    "label": "Extra CSP Sources"
@@ -175,7 +182,7 @@
    "label": "Special Pages"
   },
   {
-   "description": "Route (under the prefix) of a published Web Page shown, with status 404, for every missing page on this site, so it carries the site's own header and menu. Its own address is a 404 too and it is left out of the sitemap. Empty: Frappe's plain Not Found page.",
+   "description": "Published Web Page shown with status 404 for missing pages, in the site's own design. Empty: Frappe's Not Found page.",
    "fieldname": "not_found_route",
    "fieldtype": "Data",
    "label": "Not Found Page Route"
@@ -196,7 +203,7 @@
    "label": "Crawlers"
   },
   {
-   "description": "robots.txt Content-Signal (contentsignals.org): how crawlers may use this site's content, e.g. search=yes, ai-input=yes, ai-train=no. Empty: no signal.",
+   "description": "robots.txt Content-Signal, e.g. search=yes, ai-input=yes, ai-train=no. Empty: none.",
    "fieldname": "content_signal",
    "fieldtype": "Data",
    "label": "Content Signal"
@@ -208,7 +215,7 @@
    "label": "Bing Site Auth"
   },
   {
-   "description": "Served as /llms.txt (llmstxt.org, Markdown): a short guide to the site for AI assistants. Empty: no file (404).",
+   "description": "Served as /llms.txt (Markdown) for AI assistants. Empty: no file.",
    "fieldname": "llms_txt",
    "fieldtype": "Long Text",
    "label": "llms.txt"
@@ -228,13 +235,13 @@
   {
    "default": "0",
    "depends_on": "view_tracking",
-   "description": "Give each browser an anonymous visitor ID (in its localStorage, never a cookie; none under Do Not Track or Global Privacy Control), recorded on its page views, so a lead form can link a visitor's earlier pages to their enquiry. Say so in the site's privacy notice.",
+   "description": "Anonymous visitor ID in localStorage (never a cookie, none under DNT/GPC), so a lead form can link earlier page views. Mention it in the privacy notice.",
    "fieldname": "visitor_ids",
    "fieldtype": "Check",
    "label": "Visitor IDs"
   },
   {
-   "description": "Google Analytics 4 measurement ID (G-XXXXXXXXXX). Adds the Google tag (Consent Mode v2: denied by default in the EEA, UK, Switzerland and Quebec, granted elsewhere) and reports generate_lead, click_to_call and click_email on every page of this site.",
+   "description": "GA4 ID (G-XXXXXXXXXX). Adds the Google tag with Consent Mode v2 and reports generate_lead, click_to_call and click_email.",
    "fieldname": "ga4_measurement_id",
    "fieldtype": "Data",
    "label": "GA4 Measurement ID"
@@ -242,7 +249,7 @@
   {
    "default": "0",
    "depends_on": "ga4_measurement_id",
-   "description": "Mark this site's GA4 events (generate_lead, click_to_call, click_email) for GA4's DebugView. Turn off after testing.",
+   "description": "Send this site's GA4 events to DebugView. Turn off after testing.",
    "fieldname": "ga4_debug",
    "fieldtype": "Check",
    "label": "GA4 Debug Mode"
@@ -250,7 +257,7 @@
   {
    "default": "0",
    "depends_on": "ga4_measurement_id",
-   "description": "This site runs ads (Google Ads or other ad tags). Off: the ad consent signals are denied everywhere and the banner says \"No ads\". On: they follow the region defaults (granted outside the consent regions) and the banner drops \"No ads\".",
+   "description": "On: ad consent follows the region defaults. Off: ad signals are denied and the banner says No ads.",
    "fieldname": "runs_ads",
    "fieldtype": "Check",
    "label": "Runs Ads"
@@ -287,14 +294,14 @@
    "fieldtype": "Column Break"
   },
   {
-   "description": "Cloudflare Turnstile secret key. With it, every Web Form submission from this site's hosts must pass Turnstile.",
+   "description": "Cloudflare Turnstile secret. With it, every Web Form post from this site must pass Turnstile.",
    "fieldname": "turnstile_secret_key",
    "fieldtype": "Password",
    "label": "Turnstile Secret Key"
   }
  ],
  "links": [],
- "modified": "2026-12-05 12:55:44.000000",
+ "modified": "2026-12-10 18:30:00.000000",
  "modified_by": "Administrator",
  "module": "Public Site Router",
  "name": "Public Site",

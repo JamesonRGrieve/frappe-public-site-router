@@ -97,6 +97,7 @@ after_migrate = [
 	"public_site_router.site_seo.backfill_builder_canonicals",
 	"public_site_router.site_editors.ensure_role",
 	"public_site_router.site_form_answers.ensure_custom_fields",
+	"public_site_router.public_site_router.doctype.public_site.public_site.backfill_primary_domains",
 ]
 
 # A site's Builder Pages name their clean URL as canonical (Builder prints its own canonical link from canonical_url).

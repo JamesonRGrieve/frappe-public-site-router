@@ -19,6 +19,8 @@ class PublicSite(Document):
 		self.validate_route_prefix()
 		self.normalize_domains()
 		self.validate_unique_domains()
+		# The list's Primary Domain column: the first domain is the site's canonical host.
+		self.primary_domain = self.domains[0].domain if self.domains else None
 		self.validate_webshop_store()
 		self.validate_blog_category()
 		self.validate_analytics()
@@ -153,3 +155,18 @@ class PublicSite(Document):
 			frappe.throw(
 				_("Blog Category {0} already belongs to site {1}.").format(self.blog_category, taken)
 			)
+
+
+def backfill_primary_domains():
+	"""after_migrate: sites saved before Primary Domain existed get it from their first domain (idempotent)."""
+	for site in frappe.get_all("Public Site", fields=["name", "primary_domain"]):
+		first = frappe.get_all(
+			"Public Site Domain",
+			filters={"parent": site.name, "parenttype": "Public Site"},
+			fields=["domain"],
+			order_by="idx asc",
+			limit=1,
+		)
+		domain = first[0].domain if first else None
+		if site.primary_domain != domain:
+			frappe.db.set_value("Public Site", site.name, "primary_domain", domain, update_modified=False)

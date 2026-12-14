@@ -43,7 +43,9 @@ On a host that belongs to an enabled Public Site:
   the same path wins. **Post routes carry the site prefix** (issue #1; `blog_routes.py` pure, `site_blog.py`
   Frappe): a Blog Post `validate` hook routes a post of a site's category (that site enabled or not) `<prefix>/<slug>`,
   stripping any site's prefix first, so a second save changes nothing and a post moved to another site's category is
-  re-prefixed. A post of a category with no site is untouched. The blog app links posts as `/<route>` in its listing,
+  re-prefixed. A post of a category with no site is untouched. A changed `route_prefix` re-routes the site's posts
+  through the same function (Public Site `on_update`, with the old prefix stripped): in the save for up to
+  `REROUTE_INLINE_LIMIT` (200) posts, else in a background job queued after the save commits. The blog app links posts as `/<route>` in its listing,
   RSS and sitemap, so on the site's hosts `/<own prefix>/<slug>` of one of its posts is served too (the one exception to
   the prefix 404 above), with `/<slug>` as its canonical; no redirect layer. A post still routed at the root (not
   saved since) is still served at `/<route>`.

@@ -6,6 +6,7 @@ installed) per-store listing, search, product pages and cart quotations through 
 webshop_store_resolver hook."""
 
 import unittest
+from unittest.mock import patch
 
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request, Response
@@ -405,6 +406,32 @@ class TestPublicSiteBlog(FrappeTestCase):
 	def test_post_of_no_site_is_untouched(self):
 		self.post("loose-notes", self.category("_Test Siteless Blog"))
 		self.assertEqual(self.route_of("loose-notes"), "loose-notes")
+
+	def test_prefix_change_re_routes_the_posts(self):
+		site = frappe.get_doc("Public Site", HUB)
+		site.route_prefix = "hub"
+		site.save()
+		self.assertEqual(self.route_of("hub-guide"), "hub/hub-guide")
+		self.assertEqual(self.route_of("hub-draft"), "hub/hub-draft")
+		self.assertEqual(self.route_of("zx-notes"), "zx/zx-notes")
+		site_blog.reroute_posts(self.hub_category, "3sh")
+		self.assertEqual(self.route_of("hub-guide"), "hub/hub-guide")
+
+	def test_many_posts_re_route_in_the_background(self):
+		site = frappe.get_doc("Public Site", HUB)
+		site.route_prefix = "hub"
+		with (
+			patch.object(site_blog, "REROUTE_INLINE_LIMIT", 0),
+			patch.object(site_blog.frappe, "enqueue") as enqueue,
+		):
+			site.save()
+		enqueue.assert_called_once_with(
+			"public_site_router.site_blog.reroute_posts",
+			category=self.hub_category,
+			old_prefix="3sh",
+			enqueue_after_commit=True,
+		)
+		self.assertEqual(self.route_of("hub-guide"), "3sh/hub-guide")
 
 	def test_post_without_category_is_untouched(self):
 		doc = frappe.new_doc("Blog Post")

@@ -21,6 +21,7 @@ HOOK_FIELDS = {
 	"site_analytics.py": "WEB_PAGE_VIEW_FIELDS",
 	"site_form_answers.py": "CRM_LEAD_FIELDS",
 	"site_languages.py": "TRANSLATION_FIELDS",
+	"site_editor_companies.py": "USER_PERMISSION_FIELDS",
 }
 # Doctypes of apps this app doesn't require: their classes can't be imported where the app is absent.
 SOFT_DOCTYPES = {"CRM Lead", "Blog Post"}

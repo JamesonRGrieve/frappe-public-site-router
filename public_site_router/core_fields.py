@@ -11,9 +11,13 @@ dict key (App Map rule 4, soft dependency)."""
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+	from frappe.core.doctype.user_permission.user_permission import UserPermission
 	from frappe.types import DF
 	from frappe.website.doctype.web_page.web_page import WebPage
 	from frappe.website.doctype.web_page_view.web_page_view import WebPageView
+
+	class PsrUserPermission(UserPermission):
+		psr_site_editor: DF.Check
 
 	class PsrWebPage(WebPage):
 		psr_language: DF.Link | None

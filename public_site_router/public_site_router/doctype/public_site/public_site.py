@@ -13,6 +13,7 @@ from public_site_router import (
 	redirects,
 	seo,
 	site_blog,
+	site_editor_companies,
 	site_languages,
 	site_redirects,
 )
@@ -113,12 +114,18 @@ class PublicSite(Document):
 		clear_site_map()
 		clear_scope_cache()
 		site_blog.reroute_on_prefix_change(self)
+		# Each editor's Company User Permissions follow the sites that list them (FDM ruling, 2026-12-14).
+		site_editor_companies.sync_site(self)
 		# Rendered pages carry the site's analytics and canonical host; drop them so a change shows at once.
 		clear_website_cache()
 
 	def on_trash(self):
 		clear_site_map()
 		clear_website_cache()
+
+	def after_delete(self):
+		# The site's editors lose the Company User Permission it granted, unless another site of theirs needs it.
+		site_editor_companies.sync_site(self)
 
 	def after_rename(self, old_name, new_name, merge=False):
 		# The site map and rendered pages (og:site_name) name the site; Frappe updates links to it.

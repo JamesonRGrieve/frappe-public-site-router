@@ -105,6 +105,8 @@ after_migrate = [
 	"public_site_router.public_site_router.doctype.public_site.public_site.backfill_primary_domains",
 	# A translated Web Page / Blog Post names its original and language (site_languages).
 	"public_site_router.site_languages.ensure_custom_fields",
+	# The marker on the Company User Permissions granted to Site Editors (site_editor_companies).
+	"public_site_router.site_editor_companies.ensure_custom_fields",
 ]
 
 # A site's Builder Pages name their clean URL as canonical (Builder prints its own canonical link from canonical_url).

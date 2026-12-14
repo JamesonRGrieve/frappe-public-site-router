@@ -85,6 +85,18 @@ site). A site without rows gets empty menus, never the shared ones. Frappe's sta
 the navbar stays out of site pages, so a site's own header renders `top_bar_items`. On save a child item must name
 exactly one top-level item that has no URL (one level of nesting).
 
+## Site Editors' companies (`editor_companies.py` pure, `site_editor_companies.py` Frappe)
+
+FDM ruling, 2026-12-14: CRM scoping lives in frappe-crm-multi-company, which scopes CRM Leads and Deals by the user's
+Company User Permissions. Neither app depends on the other. This app's half is to keep those permissions in step with
+the Editors tables. Public Site `on_update` and `after_delete` re-sync every user who was or is on the site's Editors.
+- A scoped Site Editor (`editor_scope.is_scoped`) gets a Company User Permission (all doctypes) for each company of a
+  site that lists them. It is removed once no site of that company lists them.
+- A System Manager or Website Manager never gets one: it would narrow their whole ERP.
+- Rows granted here carry the `psr_site_editor` Check (a custom field, after_migrate). Only marked rows are removed.
+  A pair that already has a permission granted by hand gets no second one, and that row is never touched.
+- Limit: a later role change takes effect at the next save of one of the editor's sites.
+
 ## SEO (`seo.py` pure, `site_seo.py` Frappe)
 
 - A site's **canonical host** is its first domain that is not a `www.` alias. Every URL the site

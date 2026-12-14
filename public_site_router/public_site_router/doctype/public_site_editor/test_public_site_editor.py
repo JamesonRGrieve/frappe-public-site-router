@@ -8,7 +8,7 @@ import unittest
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
-from public_site_router import site_editors
+from public_site_router import site_editor_companies, site_editors
 from public_site_router.tests import schema
 
 
@@ -516,3 +516,66 @@ class TestSiteEditors(FrappeTestCase):
 		self.assertTrue(frappe.db.exists("Role", "Site Editor"))
 		self.assertTrue(frappe.db.exists("Custom DocPerm", {"parent": "Builder Page", "role": "Site Editor"}))
 		self.assertFalse(frappe.db.exists("Custom DocPerm", {"parent": "_Test Doctype Never Installed"}))
+
+
+COMPANY_EDITOR = "company-editor@psr.test"
+COMPANY_SITE = "_Test Editor Company Site"
+COMPANY_SITE_2 = "_Test Editor Company Site 2"
+
+
+class TestEditorCompanies(FrappeTestCase):
+	"""A Site Editor gets a Company User Permission for each of their sites' companies (FDM ruling 2026-12-14: what
+	frappe-crm-multi-company scopes CRM Leads and Deals by), and loses it once no site of that company lists them."""
+
+	def setUp(self):
+		frappe.set_user("Administrator")
+		self.company = (frappe.get_all("Company", pluck="name", order_by="name", limit=1) or [None])[0]
+		if not self.company:
+			self.skipTest("no Company on this site")
+		site_editors.ensure_role()
+		site_editor_companies.ensure_custom_fields()
+		make_user(COMPANY_EDITOR, ["Site Editor"])
+		frappe.db.delete("User Permission", {"user": COMPANY_EDITOR})
+		for name in (COMPANY_SITE, COMPANY_SITE_2):
+			if frappe.db.exists("Public Site", name):
+				frappe.delete_doc("Public Site", name, force=True)
+
+	def make_site(self, name, prefix, editors):
+		site = make_site(name, prefix, f"{prefix}.psr.test", editors)
+		site.company = self.company
+		site.save()
+		return site
+
+	def granted(self, marked=1):
+		filters = {"user": COMPANY_EDITOR, "allow": "Company", site_editor_companies.MARKER: marked}
+		return frappe.get_all("User Permission", filters=filters, pluck="for_value")
+
+	def test_assigning_grants_and_unassigning_removes(self):
+		site = self.make_site(COMPANY_SITE, "company-test", [COMPANY_EDITOR])
+		self.assertEqual(self.granted(), [self.company])
+		site.set("editors", [])
+		site.save()
+		self.assertEqual(self.granted(), [])
+
+	def test_a_second_site_of_the_company_keeps_it(self):
+		self.make_site(COMPANY_SITE, "company-test", [COMPANY_EDITOR])
+		self.make_site(COMPANY_SITE_2, "company-test-2", [COMPANY_EDITOR])
+		frappe.delete_doc("Public Site", COMPANY_SITE)
+		self.assertEqual(self.granted(), [self.company])
+		frappe.delete_doc("Public Site", COMPANY_SITE_2)
+		self.assertEqual(self.granted(), [])
+
+	def test_a_permission_granted_by_hand_is_left_alone(self):
+		frappe.get_doc(
+			{"doctype": "User Permission", "user": COMPANY_EDITOR, "allow": "Company", "for_value": self.company}
+		).insert()
+		site = self.make_site(COMPANY_SITE, "company-test", [COMPANY_EDITOR])
+		self.assertEqual(self.granted(), [])
+		site.set("editors", [])
+		site.save()
+		self.assertEqual(self.granted(marked=0), [self.company])
+
+	def test_a_website_manager_is_never_narrowed(self):
+		make_user(COMPANY_EDITOR, ["Site Editor", "Website Manager"])
+		self.make_site(COMPANY_SITE, "company-test", [COMPANY_EDITOR])
+		self.assertEqual(self.granted(), [])

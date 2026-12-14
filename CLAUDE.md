@@ -68,6 +68,16 @@ expression over the whole path without its leading and trailing slashes, and the
 target that is a same-host path or an https URL naming only the source's groups, and no row that sends a path to
 itself.
 
+## Menus (`menus.py` pure, `site_chrome.py` Frappe; issue #3)
+
+Website Settings' top-bar and footer menus are shared by every site. A Public Site's **Top Bar Items** and **Footer
+Items** (child **Public Site Menu Item**: `label`, `parent_label`, `url`, `right`, `open_in_new_tab`, as Frappe's Top
+Bar Item but with a plain-text parent label) replace them in every page's context on the site's hosts
+(`top_bar_items`, `footer_items`, nested with Frappe's `modify_header_footer_items`, built on copies of the cached
+site). A site without rows gets empty menus, never the shared ones. Frappe's standard footer renders `footer_items`;
+the navbar stays out of site pages, so a site's own header renders `top_bar_items`. On save a child item must name
+exactly one top-level item that has no URL (one level of nesting).
+
 ## SEO (`seo.py` pure, `site_seo.py` Frappe)
 
 - A site's **canonical host** is its first domain that is not a `www.` alias. Every URL the site

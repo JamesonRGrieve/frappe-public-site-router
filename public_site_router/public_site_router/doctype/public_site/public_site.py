@@ -6,7 +6,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.website.utils import clear_website_cache
 
-from public_site_router import analytics, csp, forms, redirects, seo, site_redirects
+from public_site_router import analytics, csp, forms, menus, redirects, seo, site_redirects
 from public_site_router.router import clear_site_map, normalize_host
 from public_site_router.site_editors import clear_scope_cache
 
@@ -29,6 +29,9 @@ class PublicSite(Document):
 		from public_site_router.public_site_router.doctype.public_site_editor.public_site_editor import (
 			PublicSiteEditor,
 		)
+		from public_site_router.public_site_router.doctype.public_site_menu_item.public_site_menu_item import (
+			PublicSiteMenuItem,
+		)
 		from public_site_router.public_site_router.doctype.public_site_redirect.public_site_redirect import (
 			PublicSiteRedirect,
 		)
@@ -43,6 +46,7 @@ class PublicSite(Document):
 		editors: DF.Table[PublicSiteEditor]
 		enabled: DF.Check
 		favicon: DF.AttachImage | None
+		footer_items: DF.Table[PublicSiteMenuItem]
 		ga4_debug: DF.Check
 		ga4_measurement_id: DF.Data | None
 		home_route: DF.Data
@@ -58,6 +62,7 @@ class PublicSite(Document):
 		security_headers: DF.Check
 		site_name: DF.Data
 		standalone_pages: DF.Check
+		top_bar_items: DF.Table[PublicSiteMenuItem]
 		turnstile_secret_key: DF.Password | None
 		turnstile_site_key: DF.Data | None
 		view_tracking: DF.Check
@@ -79,6 +84,7 @@ class PublicSite(Document):
 		self.validate_editors()
 		self.validate_csp()
 		self.validate_redirects()
+		self.validate_menus()
 		self.home_route = self.home_route.strip("/")
 		for field in ("not_found_route", "privacy_route"):
 			route = (self.get(field) or "").strip().strip("/")
@@ -122,6 +128,14 @@ class PublicSite(Document):
 				redirects.validate(rule)
 			except ValueError as error:
 				frappe.throw(_("Redirects, row {0}: {1}").format(row.idx, error))
+
+	def validate_menus(self) -> None:
+		"""A child item must sit under one top-level item without a URL, as in Website Settings (issue #3)."""
+		for fieldname, rows in (("top_bar_items", self.top_bar_items), ("footer_items", self.footer_items)):
+			try:
+				menus.validate([menus.Item(row.label, row.parent_label or "", row.url or "") for row in rows])
+			except ValueError as error:
+				frappe.throw(_("{0}, {1}").format(self.meta.get_label(fieldname), error))
 
 	def validate_editors(self):
 		seen = set()

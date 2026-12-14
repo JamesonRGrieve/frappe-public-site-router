@@ -10,8 +10,19 @@ bundles the site's own design doesn't use), its standard footer and the ``<main>
 site's content brings its own main landmark), and their head starts with a preload of the page's hero image
 (chrome.hero_preload)."""
 
+from collections.abc import Iterable
+from typing import TYPE_CHECKING
+
+import frappe
+from frappe.website.doctype.website_settings.website_settings import modify_header_footer_items
+
 from public_site_router import chrome
 from public_site_router.router import get_request_site
+
+if TYPE_CHECKING:
+	from public_site_router.public_site_router.doctype.public_site_menu_item.public_site_menu_item import (
+		PublicSiteMenuItem,
+	)
 
 # Frappe's own base template, and the one used on Public Site hosts (extends it without the navbar).
 FRAPPE_BASE = "templates/base.html"
@@ -25,7 +36,12 @@ def update_website_context(context):
 	without Frappe's navbar, and standalone pages without Frappe's website assets. A page that chose its own base
 	template or page template keeps it."""
 	site = get_request_site()
-	if not site or context.get("base_template_path") not in (None, "", FRAPPE_BASE):
+	if not site:
+		return
+	# Website Settings' menus are every site's; a site shows only its own (issue #3), even with none.
+	context.top_bar_items = site_menu(site.top_bar_items)
+	context.footer_items = site_menu(site.footer_items)
+	if context.get("base_template_path") not in (None, "", FRAPPE_BASE):
 		return
 	context.base_template_path = PUBLIC_SITE_BASE
 	if chrome.is_standalone(site.get("standalone_pages"), context.get("doctype"), context.get("template")):
@@ -37,3 +53,9 @@ def update_website_context(context):
 		context.web_include_css = []
 		context.web_include_js = []
 		context.web_include_icons = []
+
+
+def site_menu(rows: Iterable[PublicSiteMenuItem]) -> list[frappe._dict]:
+	"""A site's menu rows as Frappe's templates take Website Settings' (top-level items with their ``child_items``),
+	built on copies so the cached Public Site is never changed."""
+	return modify_header_footer_items([row.as_dict() for row in rows])

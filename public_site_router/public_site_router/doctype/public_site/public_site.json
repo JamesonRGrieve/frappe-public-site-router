@@ -32,6 +32,9 @@
   "privacy_route",
   "redirects_section",
   "redirects",
+  "menus_section",
+  "top_bar_items",
+  "footer_items",
   "crawlers_section",
   "content_signal",
   "bing_site_auth",
@@ -213,6 +216,26 @@
    "options": "Public Site Redirect"
   },
   {
+   "collapsible": 1,
+   "fieldname": "menus_section",
+   "fieldtype": "Section Break",
+   "label": "Menus"
+  },
+  {
+   "description": "This site's top-bar menu, in place of Website Settings' (shared by every site). Pages get it as top_bar_items, for the site's own header to render.",
+   "fieldname": "top_bar_items",
+   "fieldtype": "Table",
+   "label": "Top Bar Items",
+   "options": "Public Site Menu Item"
+  },
+  {
+   "description": "This site's footer menu, in place of Website Settings'. Frappe's standard footer renders it.",
+   "fieldname": "footer_items",
+   "fieldtype": "Table",
+   "label": "Footer Items",
+   "options": "Public Site Menu Item"
+  },
+  {
    "fieldname": "crawlers_section",
    "fieldtype": "Section Break",
    "label": "Crawlers"
@@ -316,7 +339,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-14 19:00:00.000000",
+ "modified": "2026-12-14 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "Public Site Router",
  "name": "Public Site",

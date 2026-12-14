@@ -6,7 +6,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.website.utils import clear_website_cache
 
-from public_site_router import analytics, csp, forms, seo
+from public_site_router import analytics, csp, forms, redirects, seo, site_redirects
 from public_site_router.router import clear_site_map, normalize_host
 from public_site_router.site_editors import clear_scope_cache
 
@@ -29,6 +29,9 @@ class PublicSite(Document):
 		from public_site_router.public_site_router.doctype.public_site_editor.public_site_editor import (
 			PublicSiteEditor,
 		)
+		from public_site_router.public_site_router.doctype.public_site_redirect.public_site_redirect import (
+			PublicSiteRedirect,
+		)
 
 		bing_site_auth: DF.Data | None
 		blog_category: DF.Data | None
@@ -49,6 +52,7 @@ class PublicSite(Document):
 		not_found_route: DF.Data | None
 		primary_domain: DF.Data | None
 		privacy_route: DF.Data | None
+		redirects: DF.Table[PublicSiteRedirect]
 		route_prefix: DF.Data
 		runs_ads: DF.Check
 		security_headers: DF.Check
@@ -74,6 +78,7 @@ class PublicSite(Document):
 		self.validate_crawler_files()
 		self.validate_editors()
 		self.validate_csp()
+		self.validate_redirects()
 		self.home_route = self.home_route.strip("/")
 		for field in ("not_found_route", "privacy_route"):
 			route = (self.get(field) or "").strip().strip("/")
@@ -109,6 +114,14 @@ class PublicSite(Document):
 			csp.parse_extra(self.csp_sources or "")
 		except ValueError as error:
 			frappe.throw(_("Extra CSP Sources: {0}").format(error))
+
+	def validate_redirects(self) -> None:
+		"""A redirect that can't be served (a bad pattern or target, a loop) is refused here (issue #2)."""
+		for rule, row in zip(site_redirects.site_rules(self), self.redirects, strict=True):
+			try:
+				redirects.validate(rule)
+			except ValueError as error:
+				frappe.throw(_("Redirects, row {0}: {1}").format(row.idx, error))
 
 	def validate_editors(self):
 		seen = set()

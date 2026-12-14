@@ -30,6 +30,8 @@
   "not_found_route",
   "column_break_pages",
   "privacy_route",
+  "redirects_section",
+  "redirects",
   "crawlers_section",
   "content_signal",
   "bing_site_auth",
@@ -198,6 +200,19 @@
    "label": "Privacy Page Route"
   },
   {
+   "collapsible": 1,
+   "fieldname": "redirects_section",
+   "fieldtype": "Section Break",
+   "label": "Redirects"
+  },
+  {
+   "description": "Old URLs of this site answered with a redirect on its own hosts only, before any page; the first matching row wins. Website Route Redirects apply to every host.",
+   "fieldname": "redirects",
+   "fieldtype": "Table",
+   "label": "Redirects",
+   "options": "Public Site Redirect"
+  },
+  {
    "fieldname": "crawlers_section",
    "fieldtype": "Section Break",
    "label": "Crawlers"
@@ -301,7 +316,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-10 18:30:00.000000",
+ "modified": "2026-12-14 19:00:00.000000",
  "modified_by": "Administrator",
  "module": "Public Site Router",
  "name": "Public Site",

@@ -55,10 +55,12 @@ add_to_apps_screen = [
 ]
 
 # App Hosts: on an app's own host, / opens the app and a signed-out visitor is handed off to the login host. Site
-# Editors: Builder's AI agent and its every-site methods are refused.
+# Editors: Builder's AI agent and its every-site methods are refused. Site redirects: a Public Site's Redirects on its
+# own hosts.
 before_request = [
 	"public_site_router.app_hosts.before_request",
 	"public_site_router.site_editors.before_request",
+	"public_site_router.site_redirects.before_request",
 ]
 
 # Frappe apps' own app menus (e.g. CRM's) read frappe.apps.get_apps; on a login or app host it links each app with

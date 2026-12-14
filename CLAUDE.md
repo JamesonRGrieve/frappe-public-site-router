@@ -57,6 +57,17 @@ installed after any other app that registers `website_path_resolver`.
 
 The host → site map is cached (`public_site_router_site_map`) and cleared on Public Site save/delete.
 
+## Redirects (`redirects.py` pure, `site_redirects.py` Frappe; issue #2)
+
+A Public Site's **Redirects** table (child **Public Site Redirect**: `source`, `target`, `redirect_http_status`
+301/302/307/308, `forward_query_parameters`) answers a site's old URLs on that site's own hosts only. Frappe's Website
+Route Redirects match every host. The `before_request` hook answers before Frappe's routing (and its global
+redirects), for `GET`/`HEAD` on an enabled site's host. Matching is Frappe's: the source is a plain path or a regular
+expression over the whole path without its leading and trailing slashes, and the target substitutes its groups
+(`/news/\1`). The first matching row wins. On save each row must be servable: a valid pattern, a redirect status, a
+target that is a same-host path or an https URL naming only the source's groups, and no row that sends a path to
+itself.
+
 ## SEO (`seo.py` pure, `site_seo.py` Frappe)
 
 - A site's **canonical host** is its first domain that is not a `www.` alias. Every URL the site

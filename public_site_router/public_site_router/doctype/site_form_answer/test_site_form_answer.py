@@ -18,6 +18,7 @@ from public_site_router.tests import schema
 class TestSiteFormAnswerSchema(schema.SchemaCase):
 	DOCTYPE = "Site Form Answer"
 
+
 FORM = "_Test Site Form Answers"
 TODO_FIELD = f"ToDo-{site_form_answers.TABLE_FIELD}"
 ROWS = [

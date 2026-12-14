@@ -21,6 +21,7 @@ from public_site_router.tests import schema
 class TestAppReadmeSchema(schema.SchemaCase):
 	DOCTYPE = "App Readme"
 
+
 APP = "test-readme-app"
 REPO = "https://git.zephyrex.dev/Zephyrex/frappe-test-readme"
 SECRET = "test-webhook-secret"

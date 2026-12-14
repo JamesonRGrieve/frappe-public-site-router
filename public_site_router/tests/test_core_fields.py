@@ -3,7 +3,7 @@
 in a hook's field list on that doctype with a matching fieldtype (and, for a Select or Table, the same options), and
 every data field the hooks add to a core doctype is declared. Pure: it parses the modules, so it needs no site.
 
-From retainer 1c126e8's canonical test (FDM ruling 2026-12-14), with this app's differences: the fields come from the
+From frappe-credit 24b137d2's canonical test (FDM ruling 2026-12-14), with this app's differences: the fields come from the
 hooks' dicts (WEB_PAGE_VIEW_FIELDS, CRM_LEAD_FIELDS), not a custom_field fixture; Web Page View's `public_site` has
 no prefix (it predates rule 6), so every hook field counts, not only prefixed ones; CRM Lead is a soft dependency
 (SOFT_DOCTYPES) and so is not declared; and words() splits acronyms (CRMLead), as FDM ruled for CRM doctypes."""

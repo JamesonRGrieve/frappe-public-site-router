@@ -14,12 +14,16 @@ A site's **Languages** (child Public Site Language: ``language``, ``is_default``
   and ``psr_language``; custom fields made after migrate) is served in the original's place; its own route is a 404,
   so each page has one address per language. A page with no translation is the original, with the site's chrome and
   webshop text in the language;
-* the page's canonical names its address in that language (``flags.public_site_language_url``, ``site_seo``);
+* a page's **versions** (``versions``) are the default language and each language it exists in (``has_version``: a
+  Web Page or Blog Post with a published translation; never a Builder Page; any other page, whose text is ``_()``).
+  Its canonical (``site_seo.language_urls``) is its address in the request's language when it has a version there,
+  else the default's, so an untranslated page under a prefix is never a duplicate; every version, ``x-default`` (the
+  default's address) included, is an ``hreflang`` alternate in its head and in the sitemap, which lists each version
+  on the host that serves it (a language's own domain lists that language);
 * the row's ``price_list`` answers frappe-webshop's ``webshop_price_list_resolver`` (``router.get_request_price_list``),
   so the store sells in that language's currency.
 
-v1 limits: the sitemap lists the default language's pages only and there are no hreflang links; a redirect keeps no
-language prefix."""
+v1 limit: a redirect keeps no language prefix."""
 
 import frappe
 from frappe import _
@@ -139,6 +143,27 @@ def translated_endpoint(endpoint, language):
 		filters = {TRANSLATION_OF: original, TRANSLATION_LANGUAGE: language, "published": 1}
 		return frappe.db.get_value(doctype, filters, "route") or endpoint
 	return endpoint
+
+
+def has_version(endpoint, language):
+	"""Whether the page at ``endpoint`` exists in ``language``: a Web Page or Blog Post only with a published
+	translation into it; a Builder Page never (its text is its own, not ``_()``); any other page (webshop, blog
+	listing, forms: their text comes through ``_()`` and Translation records) always."""
+	for doctype in translated_doctypes():
+		original = frappe.db.get_value(doctype, {"route": endpoint}, "name")
+		if original:
+			filters = {TRANSLATION_OF: original, TRANSLATION_LANGUAGE: language, "published": 1}
+			return bool(frappe.db.exists(doctype, filters))
+	return not (frappe.db.table_exists("Builder Page") and frappe.db.exists("Builder Page", {"route": endpoint}))
+
+
+def versions(site, endpoint):
+	"""``site``'s language rows the page at ``endpoint`` has a version in: the default, and each other with one."""
+	return [
+		row
+		for row in site.get("languages") or []
+		if row.is_default or has_version(endpoint, row.language)
+	]
 
 
 def price_list(site, language):

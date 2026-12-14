@@ -6,7 +6,7 @@ list answers the webshop, and rows that can't be served are refused."""
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
-from public_site_router import router, site_languages
+from public_site_router import router, site_languages, site_seo
 from public_site_router.public_site_router.doctype.public_site.test_public_site import (
 	make_site,
 	make_web_page,
@@ -58,6 +58,7 @@ class TestPublicSiteLanguages(FrappeTestCase):
 	def tearDown(self) -> None:
 		frappe.local.lang = self.lang
 		frappe.local.flags.pop("public_site_language_url", None)
+		frappe.local.flags.pop("public_site_language", None)
 		on_host(None)
 		frappe.db.rollback()
 		clear_site_map()
@@ -85,6 +86,34 @@ class TestPublicSiteLanguages(FrappeTestCase):
 		frappe.local.lang = "fr"
 		self.assertEqual(self.site_path(HOST, "404"), "404")
 		self.assertEqual(frappe.local.lang, "fr", "a shared route keeps the visitor's language")
+
+	def test_canonical_and_hreflang(self) -> None:
+		site = frappe.get_cached_doc("Public Site", SITE)
+		self.site_path(HOST, "fr/about")
+		url, alternates = site_seo.language_urls(site, HOST, f"{PREFIX}/fr-about")
+		self.assertEqual(url, f"https://{HOST}/fr/about")
+		expected = [
+			("en", f"https://{HOST}/about"),
+			("fr", f"https://{HOST}/fr/about"),
+			("x-default", f"https://{HOST}/about"),
+		]
+		self.assertEqual(alternates, expected, "no German version: it has no translation")
+		frappe.local.flags.pop("public_site_language_url", None)
+		self.site_path(HOST, "fr")
+		url, alternates = site_seo.language_urls(site, HOST, f"{PREFIX}/home")
+		self.assertEqual((url, alternates), (f"https://{HOST}/", []), "untranslated: the default's address")
+
+	def test_the_sitemap_lists_each_version_on_its_host(self) -> None:
+		site = frappe.get_cached_doc("Public Site", SITE)
+		on_host(HOST)
+		locs = {entry.loc: entry for entry in site_seo.language_sitemap_entries(site)}
+		self.assertIn(f"https://{HOST}/fr/about", locs)
+		self.assertIn(f"https://{HOST}/about", locs)
+		self.assertNotIn(f"https://{HOST}/fr-about", locs, "a translation is listed as its original's version")
+		self.assertNotIn(f"https://{HOST}/fr", locs, "the home page has no French version")
+		self.assertIn(("x-default", f"https://{HOST}/about"), locs[f"https://{HOST}/fr/about"].alternates)
+		on_host(DE_HOST)
+		self.assertEqual(site_seo.language_sitemap_entries(site), [], "no page has a German version")
 
 	def test_a_translations_own_route_is_not_found(self) -> None:
 		with self.assertRaises(frappe.PageDoesNotExistError):

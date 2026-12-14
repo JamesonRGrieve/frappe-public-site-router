@@ -330,11 +330,18 @@ or one of the site's domains. Checked on save (`languages.problems`).
   fields, after_migrate; Blog Post only where the blog app is) is served in the original's place in that language;
   its own route is a 404. A page with no translation is the original, with `_()` text (Translation records) in the
   language.
-- The canonical link names the page's address in its language (`flags.public_site_language_url`, `site_seo`).
+- **hreflang** (FDM 2026-12-14: missing hreflang splits ranking across the versions): a page's versions
+  (`site_languages.versions`) are the default language and each language it exists in (`has_version`: a Web Page or
+  Blog Post with a published translation; never a Builder Page; any other page, e.g. webshop, whose text is `_()`).
+  `site_seo.language_urls`: the canonical is the page's address in the request's language when it has a version
+  there, else the default's (an untranslated page under a prefix is never a duplicate); with two or more versions
+  the head carries `<link rel="alternate" hreflang>` for each, plus `x-default` (the default's address), Builder Pages
+  included. The sitemap lists every version with the same set as `xhtml:link` alternates, each on the host that
+  serves it: a language's own domain serves a sitemap (and robots.txt naming it) of that language only. A
+  translation's own route is never listed.
 - `price_list` answers the webshop fork's `webshop_price_list_resolver` (`router.get_request_price_list`), so the
   store sells in that language's currency.
-- v1 limits: the sitemap lists the default language only, there are no hreflang links, and a redirect keeps no
-  language prefix.
+- v1 limit: a redirect keeps no language prefix.
 
 ## Webshop stores
 

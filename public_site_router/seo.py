@@ -21,6 +21,7 @@ SCHEME = "https"
 WWW = "www."
 SITEMAP_PATH = "sitemap.xml"
 SITEMAP_NAMESPACE = "http://www.sitemaps.org/schemas/sitemap/0.9"
+XHTML_NAMESPACE = "http://www.w3.org/1999/xhtml"
 URL_PATH_SAFE = "/-._~"
 # Paths crawlers have no use for on a public site: the desk, the API and per-visitor account pages.
 ROBOTS_DISALLOW = (
@@ -142,6 +143,8 @@ def builder_canonical_url(route: str | None, prefixes: Iterable[str], current: s
 class SitemapEntry:
 	loc: str
 	lastmod: date | None
+	# (hreflang, URL) of every language version of the page, itself and x-default included (site_languages).
+	alternates: tuple[tuple[str, str], ...] = ()
 
 
 def _day(modified: date | datetime | None) -> date | None:
@@ -167,14 +170,45 @@ def sitemap_entries(
 	)
 
 
+def language_sitemap_entries(
+	pages: Iterable[tuple[str, date | datetime | None, tuple[tuple[str, str], ...]]],
+) -> list[SitemapEntry]:
+	"""Entries of a site with languages, from ``(loc, modified, alternates)``: a URL listed twice keeps its newest
+	date, sorted by URL."""
+	newest: dict[str, SitemapEntry] = {}
+	for loc, modified, alternates in pages:
+		day = _day(modified)
+		known = newest.get(loc)
+		if known is None or (day is not None and (known.lastmod is None or day > known.lastmod)):
+			newest[loc] = SitemapEntry(loc, day, alternates)
+	return [newest[loc] for loc in sorted(newest)]
+
+
 def sitemap_xml(entries: list[SitemapEntry]) -> str:
+	"""The sitemap of ``entries``; an entry's language versions as ``xhtml:link`` hreflang alternates (Google's sitemap
+	form of hreflang), the namespace declared only when one has them."""
 	urls = "".join(
 		f"\n\t<url><loc>{xml_escape(e.loc)}</loc>"
 		+ (f"<lastmod>{e.lastmod.isoformat()}</lastmod>" if e.lastmod else "")
+		+ "".join(
+			f'<xhtml:link rel="alternate" hreflang="{xml_escape(lang)}" href="{xml_escape(url)}"/>'
+			for lang, url in e.alternates
+		)
 		+ "</url>"
 		for e in entries
 	)
-	return f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="{SITEMAP_NAMESPACE}">{urls}\n</urlset>\n'
+	xhtml = f' xmlns:xhtml="{XHTML_NAMESPACE}"' if any(e.alternates for e in entries) else ""
+	return (
+		f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="{SITEMAP_NAMESPACE}"{xhtml}>{urls}\n</urlset>\n'
+	)
+
+
+def hreflang_links(alternates: Iterable[tuple[str, str]]) -> str:
+	"""``<link rel="alternate" hreflang>`` head tags for a page's language versions (x-default included)."""
+	return "".join(
+		f'<link rel="alternate" hreflang="{escape(lang, quote=True)}" href="{escape(url, quote=True)}">'
+		for lang, url in alternates
+	)
 
 
 def content_signal(value: str | None) -> str | None:

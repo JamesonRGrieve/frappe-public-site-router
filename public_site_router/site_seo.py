@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 
 import frappe
 from frappe.utils import get_url
-from public_site_router import chrome, seo
+from public_site_router import chrome, languages, seo, site_languages
 from public_site_router.router import (
 	get_request_host,
 	get_request_site,
@@ -65,6 +65,27 @@ def site_routes(site):
 	return routes
 
 
+def language_urls(site, host, endpoint):
+	"""``(canonical URL, hreflang alternates)`` of the page at ``endpoint`` on ``site`` (``host`` its canonical host).
+
+	On a site with Languages (``site_languages``) the page is named by the original's endpoint (a translation has no
+	address of its own). Its versions are the default language and each language it has a version in; the canonical is
+	its address in the request's language when it has a version there, else the default's (so an untranslated page
+	served under a prefix is never a duplicate), and every version, x-default included, is an hreflang alternate."""
+	language_url = frappe.local.flags.get("public_site_language_url")
+	original = language_url[2] if language_url else endpoint
+	path = seo.clean_path(original, site.route_prefix, site_home(site))
+	if not site.get("languages"):
+		return seo.page_url(host, path), []
+	versions = site_languages.versions(site, original)
+	requested = frappe.local.flags.get("public_site_language")
+	current = next((row for row in versions if row.language == requested), None) or languages.default_row(versions)
+	if not current:
+		return seo.page_url(host, path), []
+	url = seo.page_url(*languages.address(current, host, path))
+	return url, languages.alternates(versions, host, path, seo.page_url)
+
+
 def require_site():
 	site = get_request_site()
 	if not site:
@@ -74,13 +95,44 @@ def require_site():
 
 def sitemap_xml():
 	site = require_site()
+	if site.get("languages"):
+		return seo.sitemap_xml(language_sitemap_entries(site))
 	entries = seo.sitemap_entries(canonical_host(site), site.route_prefix, site_home(site), site_routes(site))
 	return seo.sitemap_xml(entries)
 
 
+def language_domain(site):
+	"""The language row whose domain is this request's host, or None (the site's own hosts)."""
+	return languages.host_row(site.get("languages") or [], get_request_host())
+
+
+def language_sitemap_entries(site):
+	"""A site with Languages: every language version of each page it publishes, each with all its versions as
+	hreflang alternates (x-default included). A sitemap lists only URLs on the host it is served on: a language's own
+	domain lists that language's versions, the site's hosts every other (default and prefixed) version."""
+	host = canonical_host(site)
+	served_domain = (language_domain(site) or {}).get("domain")
+	pages = []
+	for endpoint, modified in site_routes(site):
+		# A translation is listed as its original's version, never at its own route (a 404).
+		if not endpoint or seo.is_dynamic_route(endpoint) or site_languages.is_translation(endpoint):
+			continue
+		path = seo.clean_path(endpoint, site.route_prefix, site_home(site))
+		versions = site_languages.versions(site, endpoint)
+		alternates = tuple(languages.alternates(versions, host, path, seo.page_url))
+		pages += [
+			(seo.page_url(*languages.address(row, host, path)), modified, alternates)
+			for row in versions
+			if (row.get("domain") or None) == served_domain
+		]
+	return seo.language_sitemap_entries(pages)
+
+
 def robots_txt():
 	site = require_site()
-	return seo.robots_txt(canonical_host(site), signal=seo.content_signal(site.get("content_signal")) or "")
+	# A language's own domain names its own sitemap (language_sitemap_entries); every other host the canonical one's.
+	host = (language_domain(site) or {}).get("domain") or canonical_host(site)
+	return seo.robots_txt(host, signal=seo.content_signal(site.get("content_signal")) or "")
 
 
 def llms_txt():
@@ -128,18 +180,12 @@ def update_website_context(context):
 	# get_url() is a whole URL (https://erp.example); normalize_host wants a host, so take its netloc first. Given the
 	# URL it kept only "https", nothing matched, and ERP-host images and favicons stayed on the ERP host.
 	erp_hosts = {normalize_host(urlsplit(get_url()).netloc)}
-	url = seo.page_url(host, seo.clean_path(endpoint, site.route_prefix, site_home(site)))
-	language_url = frappe.local.flags.get("public_site_language_url")
-	if language_url:
-		# A page in one of the site's languages (site_languages): its address in that language, on that language's
-		# domain or under its prefix, from the original page's endpoint (a translation has no address of its own).
-		domain, prefix, original = language_url
-		path = seo.clean_path(original, site.route_prefix, site_home(site))
-		url = seo.page_url(domain or host, f"{prefix}/{path}" if prefix else path)
+	url, alternates = language_urls(site, host, endpoint)
 	set_canonical_parts(context, *seo.url_host_and_path(url))
 	# A Builder Page prints its own canonical link from canonical_url (BUILDER_CANONICAL_TEMPLATE, set on save), so a
-	# second one here would give the page two.
+	# second one here would give the page two. It prints no hreflang links, so those are added on every page.
 	head = "" if chrome.BUILDER_HEAD_HTML in context else seo.canonical_link(url)
+	head += seo.hreflang_links(alternates)
 	if site.get("favicon"):
 		# base.html renders `favicon` as the tab icon; the same image is the home-screen icon.
 		context.favicon = seo.site_asset_url(site.favicon, erp_hosts, host)

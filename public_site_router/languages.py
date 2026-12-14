@@ -3,10 +3,11 @@
 ``is_default``, ``url_prefix`` and ``domain`` (the Public Site Language rows), the host is normalised.
 
 A row's domain serves only that language; otherwise a path starting with a row's URL prefix is in that language
-(the prefix taken off); otherwise the default row's. ``site_languages`` applies it."""
+(the prefix taken off); otherwise the default row's. ``address`` is a page's address in a language and
+``alternates`` its hreflang links (x-default included). ``site_languages`` and ``site_seo`` apply them."""
 
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 
 PREFIX_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 
@@ -27,6 +28,31 @@ def prefix_row(rows: Sequence[Row], path: str) -> tuple[Row | None, str]:
 	first, _, rest = path.strip("/").partition("/")
 	row = next((row for row in rows if row.get("url_prefix") and row.get("url_prefix") == first), None)
 	return (row, rest) if row else (None, path)
+
+
+def address(row: Row, site_host: str, path: str) -> tuple[str, str]:
+	"""``(host, path)`` a page at clean ``path`` has in ``row``'s language: on the row's domain, else on the site's
+	host under the row's prefix (none for the default)."""
+	prefix = str(row.get("url_prefix") or "")
+	path = path.strip("/")
+	if row.get("domain"):
+		return str(row["domain"]), path
+	return site_host, "/".join(part for part in (prefix, path) if part)
+
+
+def alternates(
+	versions: Sequence[Row], site_host: str, path: str, url: Callable[[str, str], str]
+) -> list[tuple[str, str]]:
+	"""``(hreflang, URL)`` for each language version of the page at clean ``path`` (``versions``: the rows that have
+	one, the default among them), then ``x-default`` = the default's; none when the page has only one version. ``url``
+	makes a URL of ``(host, path)`` (``seo.page_url``)."""
+	if len(versions) <= 1:
+		return []
+	links = [(str(row["language"]), url(*address(row, site_host, path))) for row in versions]
+	default = default_row(versions)
+	if default:
+		links.append(("x-default", url(*address(default, site_host, path))))
+	return links
 
 
 def problems(rows: Sequence[Row], domains: Sequence[str], route_prefixes: Sequence[str]) -> list[str]:

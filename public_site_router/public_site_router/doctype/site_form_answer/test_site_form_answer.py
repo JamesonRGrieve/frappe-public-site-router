@@ -9,7 +9,6 @@ from unittest.mock import patch
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 from frappe.tests.utils import FrappeTestCase
-
 from public_site_router import site_form_answers, site_forms
 from public_site_router.public_site_router.doctype.public_site.test_public_site import on_host
 from public_site_router.tests import schema

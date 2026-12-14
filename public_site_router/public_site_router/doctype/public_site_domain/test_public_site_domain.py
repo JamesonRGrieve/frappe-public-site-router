@@ -4,7 +4,6 @@ public_site/test_public_site_validation.py."""
 
 import frappe
 from frappe.tests import IntegrationTestCase
-
 from public_site_router.tests import schema
 
 

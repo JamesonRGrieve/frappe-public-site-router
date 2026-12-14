@@ -32,7 +32,6 @@ from urllib.parse import urlsplit, urlunsplit
 
 import frappe
 from frappe.website.path_resolver import resolve_path as frappe_resolve_path
-
 from public_site_router import analytics, csp, seo
 from public_site_router.app_routing import normalize_host
 

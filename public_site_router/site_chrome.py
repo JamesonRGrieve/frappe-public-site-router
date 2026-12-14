@@ -15,7 +15,6 @@ from typing import TYPE_CHECKING
 
 import frappe
 from frappe.website.doctype.website_settings.website_settings import modify_header_footer_items
-
 from public_site_router import chrome
 from public_site_router.router import get_request_site
 

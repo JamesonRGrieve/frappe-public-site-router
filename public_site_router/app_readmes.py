@@ -13,13 +13,13 @@ is a 404, so a missing README never shows an error page and an unknown name neve
 
 import json
 
-import frappe
 import requests
+
+import frappe
 from frappe import _
 from frappe.rate_limiter import rate_limit
 from frappe.utils import now_datetime
 from frappe.utils.html_utils import sanitize_html
-
 from public_site_router import readme
 
 DOCTYPE = "App Readme"

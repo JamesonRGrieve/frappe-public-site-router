@@ -2,7 +2,6 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
-
 from public_site_router import app_routing
 from public_site_router.app_hosts import clear_app_host_map
 from public_site_router.app_routing import normalize_host

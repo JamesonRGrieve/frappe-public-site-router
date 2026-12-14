@@ -6,11 +6,11 @@
 Public Site has a Turnstile secret key, a submission is accepted only with a token Cloudflare verifies for one of
 that site's hosts. Everywhere else it is Frappe's own ``accept``, unchanged."""
 
-import frappe
 import requests
+
+import frappe
 from frappe import _
 from frappe.website.doctype.web_form.web_form import accept as frappe_accept
-
 from public_site_router import analytics, chrome, forms
 from public_site_router.router import get_request_site, page_site_or_not_found
 

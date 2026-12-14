@@ -7,11 +7,11 @@ webshop_store_resolver hook."""
 
 import unittest
 
-import frappe
-from frappe.tests.utils import FrappeTestCase
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request, Response
 
+import frappe
+from frappe.tests.utils import FrappeTestCase
 from public_site_router import seo, site_analytics, site_chrome, site_seo
 from public_site_router.router import (
 	clean_redirect,

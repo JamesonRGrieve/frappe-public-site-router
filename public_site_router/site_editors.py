@@ -23,7 +23,6 @@ from typing import Any
 
 import frappe
 from frappe import _
-
 from public_site_router import editor_scope as es
 from public_site_router import seo
 

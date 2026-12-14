@@ -8,7 +8,6 @@ the ``conversions.PENDING_COOKIE`` cookie, which the Google tag's script reports
 from datetime import UTC, datetime, timedelta
 
 import frappe
-
 from public_site_router import analytics, conversions
 from public_site_router.router import get_request_site
 

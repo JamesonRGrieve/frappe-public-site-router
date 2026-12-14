@@ -4,10 +4,10 @@ so before Frappe's routing and its global Website Route Redirects. ``redirects``
 
 from typing import TYPE_CHECKING
 
-import frappe
 import werkzeug.utils
 from werkzeug.exceptions import HTTPException
 
+import frappe
 from public_site_router import redirects
 from public_site_router.router import get_request_site
 

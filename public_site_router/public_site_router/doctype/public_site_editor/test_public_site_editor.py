@@ -8,7 +8,6 @@ import unittest
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
-
 from public_site_router import site_editors
 from public_site_router.tests import schema
 

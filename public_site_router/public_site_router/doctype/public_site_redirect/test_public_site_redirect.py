@@ -2,12 +2,12 @@
 """A Public Site's own redirects (issue #2) against a real test site: answered on that site's hosts only, before
 Frappe's routing; refused on save when they can't be served."""
 
-import frappe
-from frappe.tests.utils import FrappeTestCase
 from werkzeug.exceptions import HTTPException
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
+import frappe
+from frappe.tests.utils import FrappeTestCase
 from public_site_router import site_redirects
 from public_site_router.public_site_router.doctype.public_site.test_public_site import make_site
 from public_site_router.router import clear_site_map

@@ -6,7 +6,6 @@ from unittest.mock import patch
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
-
 from public_site_router import seo, site_seo
 from public_site_router.public_site_router.doctype.public_site.test_public_site import make_site, on_host
 from public_site_router.router import clear_site_map

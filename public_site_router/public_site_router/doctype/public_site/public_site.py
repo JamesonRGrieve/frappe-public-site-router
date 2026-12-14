@@ -5,7 +5,6 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 from frappe.website.utils import clear_website_cache
-
 from public_site_router import analytics, csp, forms, menus, redirects, seo, site_redirects
 from public_site_router.router import clear_site_map, normalize_host
 from public_site_router.site_editors import clear_scope_cache
@@ -22,7 +21,6 @@ class PublicSite(Document):
 
 	if TYPE_CHECKING:
 		from frappe.types import DF
-
 		from public_site_router.public_site_router.doctype.public_site_domain.public_site_domain import (
 			PublicSiteDomain,
 		)

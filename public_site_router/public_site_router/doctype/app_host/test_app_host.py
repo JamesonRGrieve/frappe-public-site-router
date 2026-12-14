@@ -7,14 +7,14 @@ session cookies set host-only) and the desk's app links."""
 import time
 from urllib.parse import parse_qs, urlsplit
 
-import frappe
-from frappe.auth import CookieManager, LoginManager
-from frappe.sessions import delete_session, get_expiry_in_seconds
-from frappe.tests.utils import FrappeTestCase
 from werkzeug.exceptions import HTTPException
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request, Response
 
+import frappe
+from frappe.auth import CookieManager, LoginManager
+from frappe.sessions import delete_session, get_expiry_in_seconds
+from frappe.tests.utils import FrappeTestCase
 from public_site_router import app_hosts, app_routing
 from public_site_router.tests import schema
 

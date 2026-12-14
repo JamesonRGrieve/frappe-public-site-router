@@ -8,7 +8,6 @@ Frappe's own ``make_view_log`` cannot do (it only accepts views on the ERP's hos
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 from frappe.rate_limiter import rate_limit
-
 from public_site_router import analytics, chrome
 from public_site_router.router import get_request_site, page_site
 

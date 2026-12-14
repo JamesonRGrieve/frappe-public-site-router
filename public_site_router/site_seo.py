@@ -10,7 +10,6 @@ from urllib.parse import urlsplit
 
 import frappe
 from frappe.utils import get_url
-
 from public_site_router import chrome, seo
 from public_site_router.router import (
 	get_request_host,

@@ -4,10 +4,10 @@ site. Cloudflare's siteverify endpoint is replaced by a stub; nothing leaves the
 
 from unittest.mock import patch
 
-import frappe
 import requests
-from frappe.tests.utils import FrappeTestCase
 
+import frappe
+from frappe.tests.utils import FrappeTestCase
 from public_site_router import forms, site_chrome, site_forms
 from public_site_router.public_site_router.doctype.public_site.test_public_site import make_site, on_host
 from public_site_router.router import clear_site_map

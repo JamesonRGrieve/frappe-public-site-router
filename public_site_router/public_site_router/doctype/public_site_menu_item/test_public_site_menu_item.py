@@ -4,7 +4,6 @@ Website Settings' shared ones; a menu that can't nest is refused on save."""
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
-
 from public_site_router import site_chrome
 from public_site_router.public_site_router.doctype.public_site.test_public_site import make_site, on_host
 from public_site_router.router import clear_site_map

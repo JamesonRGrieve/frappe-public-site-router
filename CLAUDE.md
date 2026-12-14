@@ -315,6 +315,27 @@ An app's page on a public site shows its repository's README, so the page stays 
   page's title and description to the app's. (Production's Builder predates Builder's `builder_page_data` hook,
   hence the Jinja method.)
 
+## Languages (`languages.py` pure, `site_languages.py` Frappe; issue #4, with frappe-webshop #12)
+
+A Public Site's **Languages** (child **Public Site Language**: `language`, `is_default`, `url_prefix`, `domain`,
+`price_list`). Empty: one language, exactly as before. Otherwise exactly one row is the default (no prefix or domain;
+the site's pages at their own paths), and every other row has a URL prefix (one segment, not a site's route prefix)
+or one of the site's domains. Checked on save (`languages.problems`).
+- `router.site_path` (in `resolve_path`): a row's domain serves only that language; elsewhere `/<url_prefix>/<path>`
+  is `<path>` in that language (the prefix is taken off before `site_endpoint`), and a site page at its own path is in
+  the default language. The router sets `frappe.local.lang` (Frappe's page cache is per language) and Frappe's
+  `preferred_language` cookie, so a shared route without a prefix (cart, login, a guest's API calls) keeps the
+  visitor's language; such a route never changes it.
+- **Translated pages**: a Web Page or Blog Post with `psr_translation_of` (the original) and `psr_language` (custom
+  fields, after_migrate; Blog Post only where the blog app is) is served in the original's place in that language;
+  its own route is a 404. A page with no translation is the original, with `_()` text (Translation records) in the
+  language.
+- The canonical link names the page's address in its language (`flags.public_site_language_url`, `site_seo`).
+- `price_list` answers the webshop fork's `webshop_price_list_resolver` (`router.get_request_price_list`), so the
+  store sells in that language's currency.
+- v1 limits: the sitemap lists the default language only, there are no hreflang links, and a redirect keeps no
+  language prefix.
+
 ## Webshop stores
 
 Implements the frappe-webshop fork's `webshop_store_resolver` hook: the request's site's

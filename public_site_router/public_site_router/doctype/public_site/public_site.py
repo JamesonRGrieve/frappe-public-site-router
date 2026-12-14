@@ -5,7 +5,17 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 from frappe.website.utils import clear_website_cache
-from public_site_router import analytics, csp, forms, menus, redirects, seo, site_blog, site_redirects
+from public_site_router import (
+	analytics,
+	csp,
+	forms,
+	menus,
+	redirects,
+	seo,
+	site_blog,
+	site_languages,
+	site_redirects,
+)
 from public_site_router.router import clear_site_map, normalize_host
 from public_site_router.site_editors import clear_scope_cache
 
@@ -26,6 +36,9 @@ class PublicSite(Document):
 		)
 		from public_site_router.public_site_router.doctype.public_site_editor.public_site_editor import (
 			PublicSiteEditor,
+		)
+		from public_site_router.public_site_router.doctype.public_site_language.public_site_language import (
+			PublicSiteLanguage,
 		)
 		from public_site_router.public_site_router.doctype.public_site_menu_item.public_site_menu_item import (
 			PublicSiteMenuItem,
@@ -48,6 +61,7 @@ class PublicSite(Document):
 		ga4_debug: DF.Check
 		ga4_measurement_id: DF.Data | None
 		home_route: DF.Data
+		languages: DF.Table[PublicSiteLanguage]
 		llms_txt: DF.LongText | None
 		matomo_site_id: DF.Data | None
 		matomo_url: DF.Data | None
@@ -83,6 +97,7 @@ class PublicSite(Document):
 		self.validate_csp()
 		self.validate_redirects()
 		self.validate_menus()
+		site_languages.validate_languages(self)
 		self.home_route = self.home_route.strip("/")
 		for field in ("not_found_route", "privacy_route"):
 			route = (self.get(field) or "").strip().strip("/")

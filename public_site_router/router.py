@@ -33,7 +33,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 import frappe
 from frappe.website.path_resolver import resolve_path as frappe_resolve_path
-from public_site_router import analytics, csp, seo
+from public_site_router import analytics, csp, seo, site_languages
 from public_site_router.app_routing import normalize_host
 
 SITE_MAP_CACHE_KEY = "public_site_router_site_map"
@@ -265,6 +265,29 @@ def site_endpoint(site, path, prefixes):
 	raise frappe.PageDoesNotExistError
 
 
+def site_path(site, path):
+	"""The route ``path`` resolves to on ``site``'s hosts, in the request's language (``site_languages``): a language
+	prefix is taken off first, a translation's own route is a 404, and the language's translation of a page is served
+	in its place. A site's own page without a prefix is in its default language; a shared route without one keeps the
+	visitor's language."""
+	row, path, explicit = site_languages.request_language(site, path, get_request_host())
+	endpoint = site_endpoint(site, path, get_site_map()["prefixes"])
+	if endpoint and site_languages.is_translation(endpoint):
+		raise frappe.PageDoesNotExistError
+	if row and (explicit or endpoint):
+		site_languages.use_language(row, endpoint or path)
+		if endpoint and not row.is_default:
+			endpoint = site_languages.translated_endpoint(endpoint, row.language)
+	return endpoint or path
+
+
+def get_request_price_list():
+	"""webshop_price_list_resolver hook (frappe-webshop fork, #12): the price list of the request's language on its
+	Public Site, or None."""
+	site = get_request_site()
+	return site_languages.price_list(site, frappe.local.lang) if site else None
+
+
 def resolve_path(path):
 	"""website_path_resolver hook. A disabled site's hosts serve nothing (404), so a domain can go
 	live in DNS before its site launches without exposing the ERP's own website on it. A missing page on a
@@ -273,7 +296,7 @@ def resolve_path(path):
 	try:
 		site = get_request_site()
 		if site:
-			path = site_endpoint(site, path, get_site_map()["prefixes"]) or path
+			path = site_path(site, path)
 			frappe.local.flags.public_site_endpoint = path
 		elif get_request_host() in get_site_map().get("closed_hosts", {}):
 			raise frappe.PageDoesNotExistError

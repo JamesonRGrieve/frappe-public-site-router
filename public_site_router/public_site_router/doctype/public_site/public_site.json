@@ -18,6 +18,8 @@
   "blog_category",
   "domains_section",
   "domains",
+  "languages_section",
+  "languages",
   "editors_section",
   "editors",
   "branding_section",
@@ -127,6 +129,19 @@
    "label": "Domains",
    "options": "Public Site Domain",
    "reqd": 1
+  },
+  {
+   "collapsible": 1,
+   "description": "The languages the site is served in. Empty: one language, as before. Otherwise one row is the default (pages at their own paths) and each other has a URL prefix (/fr/<path>) or one of the site's domains. A Web Page or Blog Post translated into a language (Translation Of + Language on its translation) is served in its place there; Translation records translate the rest.",
+   "fieldname": "languages_section",
+   "fieldtype": "Section Break",
+   "label": "Languages"
+  },
+  {
+   "fieldname": "languages",
+   "fieldtype": "Table",
+   "label": "Languages",
+   "options": "Public Site Language"
   },
   {
    "fieldname": "editors_section",
@@ -339,7 +354,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-14 20:00:00.000000",
+ "modified": "2026-12-14 23:30:00.000000",
  "modified_by": "Administrator",
  "module": "Public Site Router",
  "name": "Public Site",

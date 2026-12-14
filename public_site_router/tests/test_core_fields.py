@@ -17,9 +17,13 @@ from pathlib import Path
 
 APP = Path(__file__).resolve().parents[1]
 CLASS_PREFIX = "Psr"
-HOOK_FIELDS = {"site_analytics.py": "WEB_PAGE_VIEW_FIELDS", "site_form_answers.py": "CRM_LEAD_FIELDS"}
+HOOK_FIELDS = {
+	"site_analytics.py": "WEB_PAGE_VIEW_FIELDS",
+	"site_form_answers.py": "CRM_LEAD_FIELDS",
+	"site_languages.py": "TRANSLATION_FIELDS",
+}
 # Doctypes of apps this app doesn't require: their classes can't be imported where the app is absent.
-SOFT_DOCTYPES = {"CRM Lead"}
+SOFT_DOCTYPES = {"CRM Lead", "Blog Post"}
 # Layout-only fieldtypes hold no value, so frappe's own generated types leave them out too.
 NO_VALUE = {"Section Break", "Column Break", "Tab Break", "HTML", "Heading", "Button", "Fold", "Image"}
 

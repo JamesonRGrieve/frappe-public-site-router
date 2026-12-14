@@ -129,6 +129,13 @@ def update_website_context(context):
 	# URL it kept only "https", nothing matched, and ERP-host images and favicons stayed on the ERP host.
 	erp_hosts = {normalize_host(urlsplit(get_url()).netloc)}
 	url = seo.page_url(host, seo.clean_path(endpoint, site.route_prefix, site_home(site)))
+	language_url = frappe.local.flags.get("public_site_language_url")
+	if language_url:
+		# A page in one of the site's languages (site_languages): its address in that language, on that language's
+		# domain or under its prefix, from the original page's endpoint (a translation has no address of its own).
+		domain, prefix, original = language_url
+		path = seo.clean_path(original, site.route_prefix, site_home(site))
+		url = seo.page_url(domain or host, f"{prefix}/{path}" if prefix else path)
 	set_canonical_parts(context, *seo.url_host_and_path(url))
 	# A Builder Page prints its own canonical link from canonical_url (BUILDER_CANONICAL_TEMPLATE, set on save), so a
 	# second one here would give the page two.

@@ -103,6 +103,8 @@ after_migrate = [
 	"public_site_router.site_editors.ensure_role",
 	"public_site_router.site_form_answers.ensure_custom_fields",
 	"public_site_router.public_site_router.doctype.public_site.public_site.backfill_primary_domains",
+	# A translated Web Page / Blog Post names its original and language (site_languages).
+	"public_site_router.site_languages.ensure_custom_fields",
 ]
 
 # A site's Builder Pages name their clean URL as canonical (Builder prints its own canonical link from canonical_url).
@@ -130,6 +132,8 @@ doc_events = {
 webshop_store_resolver = "public_site_router.router.get_request_store"
 # And at which path a store page routed under the site's prefix is linked on its host.
 webshop_route_resolver = "public_site_router.router.get_request_public_route"
+# And from which price list it sells in the request's language (site_languages; the fork's #12).
+webshop_price_list_resolver = "public_site_router.router.get_request_price_list"
 
 # App Readmes: an app page's body is its repository's README, re-fetched hourly (a 304 when unchanged) and read by
 # the page through a Jinja method (app_readmes).

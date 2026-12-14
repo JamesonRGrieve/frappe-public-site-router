@@ -12,7 +12,7 @@ from werkzeug.wrappers import Request, Response
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
-from public_site_router import seo, site_analytics, site_chrome, site_seo
+from public_site_router import seo, site_analytics, site_blog, site_chrome, site_seo
 from public_site_router.router import (
 	clean_redirect,
 	clear_site_map,
@@ -327,7 +327,7 @@ class TestPublicSiteRouting(FrappeTestCase):
 
 @unittest.skipUnless("blog" in frappe.get_installed_apps(), "blog app not installed")
 class TestPublicSiteBlog(FrappeTestCase):
-	"""Root-routed Blog Posts served only on the site whose Blog Category they belong to."""
+	"""Blog Posts routed under their site's prefix, served only on the site whose Blog Category they belong to."""
 
 	def setUp(self):
 		frappe.set_user("Administrator")
@@ -360,7 +360,7 @@ class TestPublicSiteBlog(FrappeTestCase):
 
 	@staticmethod
 	def post(route, category, published=1):
-		frappe.db.delete("Blog Post", {"route": route})
+		frappe.db.delete("Blog Post", {"title": f"_Test {route}"})
 		frappe.get_doc(
 			{
 				"doctype": "Blog Post",
@@ -383,10 +383,52 @@ class TestPublicSiteBlog(FrappeTestCase):
 		self.assertNotIn("hub-draft", xml)
 		self.assertNotIn("zx-notes", xml)
 
-	def test_post_route_kept_at_root(self):
-		self.assertEqual(frappe.db.get_value("Blog Post", {"title": "_Test hub-guide"}, "route"), "hub-guide")
+	@staticmethod
+	def route_of(title):
+		return frappe.db.get_value("Blog Post", {"title": f"_Test {title}"}, "route")
 
-	def test_own_post_passes_through(self):
+	def test_post_route_gets_the_site_prefix(self):
+		self.assertEqual(self.route_of("hub-guide"), "3sh/hub-guide")
+
+	def test_prefixing_twice_is_a_no_op(self):
+		doc = frappe.get_doc("Blog Post", {"title": "_Test hub-guide"})
+		doc.save()
+		doc.save()
+		self.assertEqual(self.route_of("hub-guide"), "3sh/hub-guide")
+
+	def test_change_of_site_re_prefixes(self):
+		doc = frappe.get_doc("Blog Post", {"title": "_Test hub-guide"})
+		doc.blog_category = self.zx_category
+		doc.save()
+		self.assertEqual(self.route_of("hub-guide"), "zx/hub-guide")
+
+	def test_post_of_no_site_is_untouched(self):
+		self.post("loose-notes", self.category("_Test Siteless Blog"))
+		self.assertEqual(self.route_of("loose-notes"), "loose-notes")
+
+	def test_post_without_category_is_untouched(self):
+		doc = frappe.new_doc("Blog Post")
+		doc.route = "loose-notes"
+		site_blog.prefix_post_route(doc)
+		self.assertEqual(doc.route, "loose-notes")
+
+	def test_own_post_served_at_its_slug(self):
+		on_host("erp.example.test")
+		expected = resolve_path("3sh/hub-guide")
+		on_host("3shub.test")
+		self.assertEqual(resolve_path("hub-guide"), expected)
+
+	def test_blog_apps_own_link_serves_the_post(self):
+		on_host("3shub.test")
+		self.assertEqual(resolve_path("3sh/hub-guide"), resolve_path("hub-guide"))
+
+	def test_other_sites_prefixed_post_is_404(self):
+		on_host("3shub.test")
+		with self.assertRaises(frappe.PageDoesNotExistError):
+			resolve_path("zx/zx-notes")
+
+	def test_root_routed_post_still_served(self):
+		frappe.db.set_value("Blog Post", {"title": "_Test hub-guide"}, "route", "hub-guide")
 		on_host("erp.example.test")
 		expected = resolve_path("hub-guide")
 		on_host("3shub.test")

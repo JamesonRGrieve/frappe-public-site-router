@@ -39,9 +39,14 @@ On a host that belongs to an enabled Public Site:
   `all-products`, …) and published Website Item / Item Group pages pass through only on a site
   with a `webshop_store`
 - on a site with a `blog_category`: `/` → that category's listing (`blog/<category>`, instead of the
-  home route), and `/<path>` → a published Blog Post of that category routed `<path>`. Posts keep
-  **root** routes (not prefixed) because the blog app links posts as `/<route>` in its listing,
-  RSS and sitemap; the category is what isolates them. A site page with the same path wins.
+  home route), and `/<slug>` → a published Blog Post of that category routed `<prefix>/<slug>`. A site page with
+  the same path wins. **Post routes carry the site prefix** (issue #1; `blog_routes.py` pure, `site_blog.py`
+  Frappe): a Blog Post `validate` hook routes a post of a site's category (that site enabled or not) `<prefix>/<slug>`,
+  stripping any site's prefix first, so a second save changes nothing and a post moved to another site's category is
+  re-prefixed. A post of a category with no site is untouched. The blog app links posts as `/<route>` in its listing,
+  RSS and sitemap, so on the site's hosts `/<own prefix>/<slug>` of one of its posts is served too (the one exception to
+  the prefix 404 above), with `/<slug>` as its canonical; no redirect layer. A post still routed at the root (not
+  saved since) is still served at `/<route>`.
 - anything else (ERPNext's generic about/contact pages, desk, the global sitemap, other global
   pages) → `PageDoesNotExistError`, so a site shows only what it published.
 

@@ -15,9 +15,10 @@ Each ``Public Site`` owns a set of host names and a route prefix. On one of its 
 * a few technical pages (404/error/message, website_script.js) pass through
   everywhere; account, portal and webshop routes (login, cart, listing, product and item-group
   pages) pass through only on a site with a Webshop Store;
-* on a site with a Blog Category, ``/`` serves that category's post listing and ``/<path>``
-  serves a published Blog Post (blog app) of that category routed ``<path>``. Posts keep root
-  routes, so the blog app's own links to them are already the clean URLs;
+* on a site with a Blog Category, ``/`` serves that category's post listing and ``/<slug>``
+  serves a published Blog Post (blog app) of that category routed ``<prefix>/<slug>`` (``site_blog``
+  writes the prefix on save). The blog app's own ``/<prefix>/<slug>`` links serve the same post, with
+  ``/<slug>`` as its canonical. A post still routed at the root (saved before) is served at ``/<route>``;
 * anything else (ERPNext's generic about/contact pages, desk, the global sitemap, other
   pages) is a 404, so a site shows nothing it did not publish.
 
@@ -247,6 +248,8 @@ def site_endpoint(site, path, prefixes):
 	if path in SEO_ENDPOINTS:
 		return SEO_ENDPOINTS[path]
 	if path.split("/", 1)[0] in prefixes:
+		if is_site_blog_post(site, path):
+			return path  # the blog app's own link to one of the site's posts (/<route>); canonical is /<slug>
 		raise frappe.PageDoesNotExistError
 	candidate = f"{site.route_prefix}/{path}"
 	if candidate == not_found_endpoint(site):
@@ -255,6 +258,8 @@ def site_endpoint(site, path, prefixes):
 		return candidate
 	if site.get("webshop_store") and is_store_generator_route(candidate):
 		return candidate  # the store's own product or category page, routed under its prefix
+	if is_site_blog_post(site, candidate):
+		return candidate  # one of the site's posts, routed under its prefix (site_blog)
 	if is_site_blog_post(site, path) or is_shared_route(site, path):
 		return None
 	raise frappe.PageDoesNotExistError

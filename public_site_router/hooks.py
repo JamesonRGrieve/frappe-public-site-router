@@ -122,6 +122,8 @@ doc_events = {
 		"before_insert": "public_site_router.site_forms.lead_before_insert",
 		"after_insert": "public_site_router.site_conversions.lead_after_insert",
 	},
+	# A post of a site's Blog Category is routed under that site's prefix (site_blog).
+	"Blog Post": {"validate": "public_site_router.site_blog.prefix_post_route"},
 }
 
 # Answers the frappe-webshop fork's multi-store hook: which Webshop Store serves this request.

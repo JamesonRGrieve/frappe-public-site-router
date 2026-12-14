@@ -21,7 +21,9 @@ jobs:
     timeout-minutes: 150
     steps:
       - name: Install git and node
+        # The prebuilt Frappe CI image has both; a plain ERPNext image installs them.
         run: |
+          if command -v git >/dev/null && command -v nodejs >/dev/null; then git --version; exit 0; fi
           echo 'Acquire::ForceIPv4 "true";' > /etc/apt/apt.conf.d/99force-ipv4
           apt-get update -qq && apt-get install -y -qq --no-install-recommends git nodejs >/dev/null
       - uses: https://code.forgejo.org/actions/checkout@v4

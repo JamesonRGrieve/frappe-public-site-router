@@ -137,8 +137,6 @@ class TestPublicSiteRouting(FrappeTestCase):
 			self.assertTrue(frappe.local.flags.public_site_not_found, path)
 
 	def test_nothing_is_routed_before_the_table_exists(self):
-		from unittest.mock import patch
-
 		from public_site_router.router import get_site_map
 
 		clear_site_map()
@@ -816,8 +814,6 @@ class TestPublicSiteSeo(FrappeTestCase):
 	def test_images_on_a_separate_erp_host_move_to_the_site_host(self):
 		# Production: the ERP has its own https host (get_url() is a whole URL). The rewrite must compare hosts, not
 		# the URL's scheme: zephyrex.ca's og:image stayed on erp.zephyrex.ca until this was fixed (2026-11-16).
-		from unittest.mock import patch
-
 		on_host("zephyrex.test")
 		erp_image = "https://erp.example.test/files/card.png"
 		context = self.context("zx/about", metatags=frappe._dict({"image": erp_image, "og:image": erp_image}))

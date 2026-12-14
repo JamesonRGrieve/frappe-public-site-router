@@ -9,7 +9,6 @@ from public_site_router import blog_routes
 
 if TYPE_CHECKING:
 	from frappe.model.document import Document
-
 	from public_site_router.public_site_router.doctype.public_site.public_site import PublicSite
 
 # A site whose prefix changes re-routes up to this many posts in the save itself; more go to a background job.

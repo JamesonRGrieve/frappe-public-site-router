@@ -16,6 +16,11 @@ from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request, Response
 
 from public_site_router import app_hosts, app_routing
+from public_site_router.tests import schema
+
+
+class TestAppHostSchema(schema.SchemaCase):
+	DOCTYPE = "App Host"
 
 LOGIN_HOST = "erp.apphost.test"
 CRM_HOST = "crm.apphost.test"

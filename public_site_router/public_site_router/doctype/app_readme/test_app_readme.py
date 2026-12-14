@@ -15,6 +15,11 @@ from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
 from public_site_router import app_readmes
+from public_site_router.tests import schema
+
+
+class TestAppReadmeSchema(schema.SchemaCase):
+	DOCTYPE = "App Readme"
 
 APP = "test-readme-app"
 REPO = "https://git.zephyrex.dev/Zephyrex/frappe-test-readme"

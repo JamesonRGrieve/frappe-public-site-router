@@ -23,11 +23,16 @@ from public_site_router.router import (
 	not_found_status,
 	resolve_path,
 )
+from public_site_router.tests import schema
 
 ZX = "_Test Zephyrex Site"
 HUB = "_Test 3S Hub Site"
 ZX_STORE = "_Test Zephyrex Store"
 HUB_STORE = "_Test 3S Hub Store"
+
+
+class TestPublicSiteSchema(schema.SchemaCase):
+	DOCTYPE = "Public Site"
 
 
 def on_host(host):

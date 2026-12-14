@@ -15,6 +15,52 @@ ROUTE_PATTERN = re.compile(r"^[a-z0-9][a-z0-9/_-]*$")
 
 
 class PublicSite(Document):
+	# begin: auto-generated types
+	# This code is auto-generated. Do not modify anything in this block.
+
+	from typing import TYPE_CHECKING
+
+	if TYPE_CHECKING:
+		from frappe.types import DF
+
+		from public_site_router.public_site_router.doctype.public_site_domain.public_site_domain import (
+			PublicSiteDomain,
+		)
+		from public_site_router.public_site_router.doctype.public_site_editor.public_site_editor import (
+			PublicSiteEditor,
+		)
+
+		bing_site_auth: DF.Data | None
+		blog_category: DF.Data | None
+		company: DF.Link | None
+		content_signal: DF.Data | None
+		csp_mode: DF.Literal["", "Report only", "Enforce"]
+		csp_sources: DF.SmallText | None
+		domains: DF.Table[PublicSiteDomain]
+		editors: DF.Table[PublicSiteEditor]
+		enabled: DF.Check
+		favicon: DF.AttachImage | None
+		ga4_debug: DF.Check
+		ga4_measurement_id: DF.Data | None
+		home_route: DF.Data
+		llms_txt: DF.LongText | None
+		matomo_site_id: DF.Data | None
+		matomo_url: DF.Data | None
+		not_found_route: DF.Data | None
+		primary_domain: DF.Data | None
+		privacy_route: DF.Data | None
+		route_prefix: DF.Data
+		runs_ads: DF.Check
+		security_headers: DF.Check
+		site_name: DF.Data
+		standalone_pages: DF.Check
+		turnstile_secret_key: DF.Password | None
+		turnstile_site_key: DF.Data | None
+		view_tracking: DF.Check
+		visitor_ids: DF.Check
+		webshop_store: DF.Data | None
+	# end: auto-generated types
+
 	def validate(self):
 		self.validate_route_prefix()
 		self.normalize_domains()

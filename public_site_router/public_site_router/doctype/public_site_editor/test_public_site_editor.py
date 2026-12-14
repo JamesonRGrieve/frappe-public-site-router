@@ -10,6 +10,12 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 
 from public_site_router import site_editors
+from public_site_router.tests import schema
+
+
+class TestPublicSiteEditorSchema(schema.SchemaCase):
+	DOCTYPE = "Public Site Editor"
+
 
 OWN = "_Test Editor Own Site"
 OTHER = "_Test Editor Other Site"

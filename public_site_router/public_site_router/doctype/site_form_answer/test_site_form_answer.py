@@ -12,6 +12,11 @@ from frappe.tests.utils import FrappeTestCase
 
 from public_site_router import site_form_answers, site_forms
 from public_site_router.public_site_router.doctype.public_site.test_public_site import on_host
+from public_site_router.tests import schema
+
+
+class TestSiteFormAnswerSchema(schema.SchemaCase):
+	DOCTYPE = "Site Form Answer"
 
 FORM = "_Test Site Form Answers"
 TODO_FIELD = f"ToDo-{site_form_answers.TABLE_FIELD}"

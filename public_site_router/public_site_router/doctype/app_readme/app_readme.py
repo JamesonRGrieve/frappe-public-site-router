@@ -7,6 +7,26 @@ from public_site_router import app_readmes, readme
 
 
 class AppReadme(Document):
+	# begin: auto-generated types
+	# This code is auto-generated. Do not modify anything in this block.
+
+	from typing import TYPE_CHECKING
+
+	if TYPE_CHECKING:
+		from frappe.types import DF
+
+		app: DF.Data
+		enabled: DF.Check
+		etag: DF.Data | None
+		fetched_at: DF.Datetime | None
+		html: DF.LongText | None
+		last_attempt: DF.Datetime | None
+		last_error: DF.SmallText | None
+		repo_url: DF.Data
+		tagline: DF.Data | None
+		title: DF.Data
+	# end: auto-generated types
+
 	def before_naming(self):
 		self.app = (self.app or "").strip().lower()
 

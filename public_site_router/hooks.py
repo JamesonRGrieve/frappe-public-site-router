@@ -11,6 +11,9 @@ app_version = _version
 
 required_apps = ["frappe"]
 
+# Doctype saves in developer mode regenerate each controller's TYPE_CHECKING field block.
+export_python_type_annotations = True
+
 # Maps each request path to its host's site before the rest of the chain (Frappe's own
 # resolver and any other app's, e.g. Builder) resolves it. Frappe keeps only the LAST
 # handler's endpoint, so this app must be installed after any other app that registers

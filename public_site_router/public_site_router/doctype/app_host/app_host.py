@@ -14,6 +14,21 @@ def public_site_of(host: str) -> str | None:
 
 
 class AppHost(Document):
+	# begin: auto-generated types
+	# This code is auto-generated. Do not modify anything in this block.
+
+	from typing import TYPE_CHECKING
+
+	if TYPE_CHECKING:
+		from frappe.types import DF
+
+		app_route: DF.Data
+		enabled: DF.Check
+		host: DF.Data
+		label: DF.Data | None
+		login_host: DF.Data
+	# end: auto-generated types
+
 	def before_naming(self):
 		# Named by its host, so normalise it before the name is taken from it.
 		self.host = normalize_host(self.host)

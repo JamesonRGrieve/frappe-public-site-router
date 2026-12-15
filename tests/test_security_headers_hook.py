@@ -48,15 +48,24 @@ def load(monkeypatch):
 		frappe.local = types.SimpleNamespace(cookie_manager=types.SimpleNamespace(cookies=info_cookies()))
 		frappe.session = types.SimpleNamespace(user=user)
 		frappe.whitelist = lambda **_kw: lambda fn: fn
+		frappe._ = lambda text: text
 		path_resolver = types.ModuleType("frappe.website.path_resolver")
 		path_resolver.resolve_path = lambda path: path
+		# The router imports site_languages, which makes its custom fields with Frappe's create_custom_fields.
+		custom_field = types.ModuleType("frappe.custom.doctype.custom_field.custom_field")
+		custom_field.create_custom_fields = lambda *_args, **_kw: None
 		for name, mod in {
 			"frappe": frappe,
 			"frappe.website": types.ModuleType("frappe.website"),
 			"frappe.website.path_resolver": path_resolver,
+			"frappe.custom": types.ModuleType("frappe.custom"),
+			"frappe.custom.doctype": types.ModuleType("frappe.custom.doctype"),
+			"frappe.custom.doctype.custom_field": types.ModuleType("frappe.custom.doctype.custom_field"),
+			"frappe.custom.doctype.custom_field.custom_field": custom_field,
 		}.items():
 			monkeypatch.setitem(sys.modules, name, mod)
-		monkeypatch.delitem(sys.modules, "public_site_router.router", raising=False)
+		for module in ("public_site_router.router", "public_site_router.site_languages"):
+			monkeypatch.delitem(sys.modules, module, raising=False)
 		router = importlib.import_module("public_site_router.router")
 		monkeypatch.setattr(router, "get_request_site", lambda: site)
 		return router, frappe

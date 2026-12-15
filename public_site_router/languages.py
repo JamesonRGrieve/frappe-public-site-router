@@ -1,17 +1,23 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Which of a Public Site's languages a request is in (issue #4). Pure: rows are plain mappings with ``language``,
-``is_default``, ``url_prefix`` and ``domain`` (the Public Site Language rows), the host is normalised.
+"""Which of a Public Site's languages a request is in (issue #4). Pure: a row is anything read with ``get`` (a mapping,
+or a Public Site Language row: documents aren't subscriptable) with ``language``, ``is_default``, ``url_prefix`` and
+``domain``; the host is normalised.
 
 A row's domain serves only that language; otherwise a path starting with a row's URL prefix is in that language
 (the prefix taken off); otherwise the default row's. ``address`` is a page's address in a language and
 ``alternates`` its hreflang links (x-default included). ``site_languages`` and ``site_seo`` apply them."""
 
 import re
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Sequence
+from typing import Protocol
 
 PREFIX_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 
-type Row = Mapping[str, object]
+
+class Row(Protocol):
+	"""A language row: a mapping or a Public Site Language document, read only with ``get``."""
+
+	def get(self, key: str, /) -> object: ...
 
 
 def default_row(rows: Sequence[Row]) -> Row | None:
@@ -36,7 +42,7 @@ def address(row: Row, site_host: str, path: str) -> tuple[str, str]:
 	prefix = str(row.get("url_prefix") or "")
 	path = path.strip("/")
 	if row.get("domain"):
-		return str(row["domain"]), path
+		return str(row.get("domain")), path
 	return site_host, "/".join(part for part in (prefix, path) if part)
 
 
@@ -48,7 +54,7 @@ def alternates(
 	makes a URL of ``(host, path)`` (``seo.page_url``)."""
 	if len(versions) <= 1:
 		return []
-	links = [(str(row["language"]), url(*address(row, site_host, path))) for row in versions]
+	links = [(str(row.get("language")), url(*address(row, site_host, path))) for row in versions]
 	default = default_row(versions)
 	if default:
 		links.append(("x-default", url(*address(default, site_host, path))))

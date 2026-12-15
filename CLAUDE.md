@@ -327,6 +327,35 @@ An app's page on a public site shows its repository's README, so the page stays 
   page's title and description to the app's. (Production's Builder predates Builder's `builder_page_data` hook,
   hence the Jinja method.)
 
+## Available animals (`animals.py` pure, `site_animals.py` Frappe; FDM 2026-12-15, App Map: livestock and breeders)
+
+A breeder's site lists its animals that are for sale. frappe-farm is a soft dependency, and so are frappe-work-evidence
+and Frappe CRM. None of them is imported.
+- **Which animals:** a frappe-farm Serial No with `fm_available` set, `status` Active, and the site's `company`. A
+  litter is the animal's `batch_no`, the Batch it was born into.
+- **When it's a 404:** without farm, off a site host, or on a site with no company, every Jinja method is a 404 and the
+  inquiry is refused.
+- **Photos:** frappe-work-evidence captures on the Serial No that are marked `we_client_visible`, and only photos
+  (`animals.PHOTO_EXTENSIONS`). Without work-evidence, an animal has no photos.
+  - They are served by `site_animals.photo` (guest GET, 600 a minute). It serves a file only if it is one of a
+    listed animal's photos: a private file is sent, a public one redirected.
+- **Clearances** (frappe-farm Animal Genotype):
+  - Clearance rows are shown with their grade (else their status) and expiry.
+  - Genotype rows are shown with a status.
+  - Breeding values and parentage tests are not shown.
+- **Pages:** Builder Pages whose HTML block calls the Jinja methods.
+  - `available_animals(base)` and `available_litters(base)` are for the listing. `base` is the path of the detail
+    pages, e.g. `/animals`.
+  - `available_animal()` is for the detail page on a dynamic route, e.g. `<prefix>/animals/:animal`. It returns the
+    breed, sex, birth date, dam and sire, `photos` and `clearances`.
+- **Inquiry:** `site_animals.inquire` (guest POST, 10 an hour) creates a CRM Lead.
+  - Takes `animal`, `full_name`, `email`, `message`, `phone` and `page`.
+  - It is checked like the site's Web Forms (Turnstile where the site has a secret).
+  - The lead's source is Website, with `public_site` set and the `psr_animal` link. after_migrate adds that link,
+    only where both crm and farm are installed.
+  - The animal, breed and message become Site Form Answer rows.
+  - The lead is inserted ignoring permissions, because the visitor is a guest.
+
 ## Languages (`languages.py` pure, `site_languages.py` Frappe; issue #4, with frappe-webshop #12)
 
 A Public Site's **Languages** (child **Public Site Language**: `language`, `is_default`, `url_prefix`, `domain`,

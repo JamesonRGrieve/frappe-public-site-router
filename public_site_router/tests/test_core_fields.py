@@ -22,6 +22,7 @@ HOOK_FIELDS = {
 	"site_form_answers.py": "CRM_LEAD_FIELDS",
 	"site_languages.py": "TRANSLATION_FIELDS",
 	"site_editor_companies.py": "USER_PERMISSION_FIELDS",
+	"site_animals.py": "LEAD_FIELDS",
 }
 # Doctypes of apps this app doesn't require: their classes can't be imported where the app is absent.
 SOFT_DOCTYPES = {"CRM Lead", "Blog Post"}
@@ -91,7 +92,10 @@ def hook_fields() -> dict[str, list[dict[str, object]]]:
 		source = ast.unparse(value)
 		for constant, text in constants.items():
 			source = re.sub(rf"\b{constant}\b", repr(text), source)
-		fields.update(ast.literal_eval(source))
+		# Two modules may add to one doctype (CRM Lead: form answers and the animal), so their lists are joined.
+		parsed: dict[str, list[dict[str, object]]] = ast.literal_eval(source)
+		for doctype, rows in parsed.items():
+			fields.setdefault(doctype, []).extend(rows)
 	return fields
 
 

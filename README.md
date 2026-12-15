@@ -36,6 +36,11 @@ The ERP's own apps can have host names too: an **App Host** serves one app (say 
 with a single-use, 60-second token for that host only; the session cookie stays host-only, so it never reaches
 other names in the zone. The desk's app links point at each app's host.
 
+A breeder's site can list its available animals and litters from
+[frappe-farm](https://git.zephyrex.dev/Zephyrex/frappe-farm), with each animal's photos, parents and health
+clearances on its own page and an inquiry form that creates a CRM lead naming the animal. Without frappe-farm
+these pages are 404s.
+
 ## Install
 
 ```sh

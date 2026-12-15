@@ -107,6 +107,8 @@ after_migrate = [
 	"public_site_router.site_languages.ensure_custom_fields",
 	# The marker on the Company User Permissions granted to Site Editors (site_editor_companies).
 	"public_site_router.site_editor_companies.ensure_custom_fields",
+	# CRM Lead's Animal link, for a breeder site's inquiries (site_animals; only with crm and farm).
+	"public_site_router.site_animals.ensure_custom_fields",
 ]
 
 # A site's Builder Pages name their clean URL as canonical (Builder prints its own canonical link from canonical_url).
@@ -140,4 +142,12 @@ webshop_price_list_resolver = "public_site_router.router.get_request_price_list"
 # App Readmes: an app page's body is its repository's README, re-fetched hourly (a 304 when unchanged) and read by
 # the page through a Jinja method (app_readmes).
 scheduler_events = {"hourly": ["public_site_router.app_readmes.refresh_all"]}
-jinja = {"methods": ["public_site_router.app_readmes.app_readme"]}
+# Available animals and litters (frappe-farm, soft): the listing's and detail page's Jinja methods (site_animals).
+jinja = {
+	"methods": [
+		"public_site_router.app_readmes.app_readme",
+		"public_site_router.site_animals.available_animals",
+		"public_site_router.site_animals.available_litters",
+		"public_site_router.site_animals.available_animal",
+	]
+}

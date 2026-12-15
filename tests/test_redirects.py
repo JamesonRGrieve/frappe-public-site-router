@@ -3,7 +3,7 @@
 
 import pytest
 
-from public_site_router.redirects import Rule, location, pattern, validate
+from public_site_router.redirects import Rule, language_location, location, pattern, validate, with_prefix
 
 
 class TestLocation:
@@ -37,6 +37,61 @@ class TestLocation:
 
 	def test_no_rules(self) -> None:
 		assert location([], "/anything") is None
+
+
+class TestWithPrefix:
+	@pytest.mark.parametrize(
+		("target", "expected"),
+		[
+			("/new-page", "/fr/new-page"),
+			("/news/a?x=1", "/fr/news/a?x=1"),
+			("/", "/fr"),
+			("/?x=1", "/fr?x=1"),
+			("/#top", "/fr#top"),
+			("/fr/already", "/fr/already"),
+			("/fr", "/fr"),
+			("/fr?x=1", "/fr?x=1"),
+			("/french-page", "/fr/french-page"),
+			("https://elsewhere.example/page", "https://elsewhere.example/page"),
+			("//elsewhere.example/page", "//elsewhere.example/page"),
+		],
+	)
+	def test_target(self, target: str, expected: str) -> None:
+		assert with_prefix(target, "fr") == expected
+
+
+class TestLanguageLocation:
+	RULES = (
+		Rule("/old-page", "/new-page"),
+		Rule("/fr/ancienne", "/fr/nouvelle", 302),
+		Rule("/gone", "https://x.example/"),
+	)
+
+	def test_without_a_prefix_it_is_location(self) -> None:
+		assert language_location(self.RULES, "/old-page") == ("/new-page", 301)
+		assert language_location(self.RULES, "/fr/old-page") is None
+
+	def test_the_prefix_is_kept(self) -> None:
+		assert language_location(self.RULES, "/fr/old-page", prefix="fr") == ("/fr/new-page", 301)
+
+	def test_the_query_is_kept_too(self) -> None:
+		rules = [Rule("/a", "/b", forward_query=True)]
+		assert language_location(rules, "/fr/a", "x=1", "fr") == ("/fr/b?x=1", 301)
+
+	def test_a_rule_for_the_whole_path_wins(self) -> None:
+		assert language_location(self.RULES, "/fr/ancienne", prefix="fr") == ("/fr/nouvelle", 302)
+
+	def test_an_https_target_is_unchanged(self) -> None:
+		assert language_location(self.RULES, "/fr/gone", prefix="fr") == ("https://x.example/", 301)
+
+	def test_a_path_not_under_the_prefix(self) -> None:
+		assert language_location(self.RULES, "/de/old-page", prefix="fr") is None
+
+	def test_no_rule_matches_under_the_prefix(self) -> None:
+		assert language_location(self.RULES, "/fr/other", prefix="fr") is None
+
+	def test_rules_may_be_an_iterator(self) -> None:
+		assert language_location(iter(self.RULES), "/fr/old-page", prefix="fr") == ("/fr/new-page", 301)
 
 
 class TestValidate:

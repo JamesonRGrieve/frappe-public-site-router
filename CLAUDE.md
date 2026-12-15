@@ -73,7 +73,7 @@ redirects), for `GET`/`HEAD` on an enabled site's host. Matching is Frappe's: th
 expression over the whole path without its leading and trailing slashes, and the target substitutes its groups
 (`/news/\1`). The first matching row wins. On save each row must be servable: a valid pattern, a redirect status, a
 target that is a same-host path or an https URL naming only the source's groups, and no row that sends a path to
-itself.
+itself. On a site in several languages a redirect keeps the visitor's language prefix (see **Languages**).
 
 ## Menus (`menus.py` pure, `site_chrome.py` Frappe; issue #3)
 
@@ -353,7 +353,10 @@ or one of the site's domains. Checked on save (`languages.problems`).
   translation's own route is never listed.
 - `price_list` answers the webshop fork's `webshop_price_list_resolver` (`router.get_request_price_list`), so the
   store sells in that language's currency.
-- v1 limit: a redirect keeps no language prefix.
+- **Redirects keep the language**: under a row's URL prefix, a rule matching the whole path (prefix included) wins;
+  otherwise the path without the prefix is matched and a same-host target is sent under the prefix (`/fr/old-page` →
+  `/fr/new-page`; a target already under it, or an https URL, unchanged). On a language's own domain the path has no
+  prefix, so the rule's target stays on that domain (`redirects.language_location`, `site_redirects.language_prefix`).
 
 ## Webshop stores
 

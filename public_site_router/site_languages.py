@@ -23,7 +23,8 @@ A site's **Languages** (child Public Site Language: ``language``, ``is_default``
 * the row's ``price_list`` answers frappe-webshop's ``webshop_price_list_resolver`` (``router.get_request_price_list``),
   so the store sells in that language's currency.
 
-v1 limit: a redirect keeps no language prefix."""
+* a site redirect (``site_redirects``) matched under a language's URL prefix is matched without the prefix and sends a
+  same-host target under it, so the visitor stays in their language (``redirects.language_location``)."""
 
 import frappe
 from frappe import _

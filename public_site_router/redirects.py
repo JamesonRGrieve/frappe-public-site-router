@@ -6,7 +6,8 @@ request, so an imported store's old URLs couldn't be given to one site.
 A rule's ``source`` is matched, as Frappe matches its own, against the whole request path without its leading and
 trailing slashes: a plain path (``old-page``, ``shop/old-item.html``) or a regular expression (``blog/(.*)``). Its
 ``target`` is a path on the same host (``/new-page``, ``/news/\\1``, groups of the source substituted) or an https
-URL. The first matching rule wins; ``forward_query`` keeps the request's query string."""
+URL. The first matching rule wins; ``forward_query`` keeps the request's query string. Under a language's URL prefix
+(issue #4) ``language_location`` matches the path without the prefix and keeps the prefix on a same-host target."""
 
 import re
 from collections.abc import Iterable
@@ -73,3 +74,37 @@ def location(rules: Iterable[Rule], path: str, query: str = "") -> tuple[str, in
 				target += ("&" if "?" in target else "?") + query
 			return target, rule.status
 	return None
+
+
+def with_prefix(target: str, prefix: str) -> str:
+	"""``target`` under the language ``prefix`` when it is a path on this host not already under it; an https URL, or
+	a path already under the prefix, is unchanged."""
+	if not target.startswith("/") or target.startswith("//"):
+		return target
+	if urlsplit(target).path.strip("/").partition("/")[0] == prefix:
+		return target
+	rest = target[1:]
+	if not rest or rest[0] in "?#":
+		return f"/{prefix}{rest}"
+	return f"/{prefix}/{rest}"
+
+
+def language_location(
+	rules: Iterable[Rule], path: str, query: str = "", prefix: str = ""
+) -> tuple[str, int] | None:
+	"""``location``, keeping the request's language ``prefix`` (the URL prefix of the language row the path starts
+	with; empty for none). A rule matching the whole path wins, so a rule written for a prefixed path keeps its own
+	target. Otherwise the path without its prefix is matched, and a same-host target is sent under the prefix: the
+	site's old URLs redirect once for every language, and the visitor stays in theirs."""
+	rules = list(rules)
+	found = location(rules, path, query)
+	if found or not prefix:
+		return found
+	first, _, rest = path.strip("/").partition("/")
+	if first != prefix:
+		return None
+	found = location(rules, rest, query)
+	if not found:
+		return None
+	target, status = found
+	return with_prefix(target, prefix), status

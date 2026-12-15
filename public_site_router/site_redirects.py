@@ -3,7 +3,7 @@
 so before Frappe's routing and its global Website Route Redirects. ``redirects`` holds the logic. On a site in several
 languages (issue #4) a path under a language's URL prefix is matched without it and redirected under it."""
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import werkzeug.utils
 from werkzeug.exceptions import HTTPException
@@ -32,7 +32,7 @@ def site_rules(site: PublicSite) -> list[redirects.Rule]:
 def language_prefix(site: PublicSite, path: str) -> str:
 	"""The URL prefix of the language ``path`` is under on this host, or "" (a site in one language, a language's own
 	domain, or a path in the default language)."""
-	rows = site.get("languages") or []
+	rows = cast("list[languages.Row]", site.get("languages") or [])
 	if languages.host_row(rows, get_request_host()):
 		return ""
 	row, _rest = languages.prefix_row(rows, path)
@@ -45,7 +45,7 @@ def before_request() -> None:
 	request = frappe.local.request
 	if request.method not in redirects.NAVIGATION_METHODS:
 		return
-	site = get_request_site()
+	site = cast("PublicSite | None", get_request_site())
 	if not site:
 		return
 	query = request.query_string.decode("latin-1")

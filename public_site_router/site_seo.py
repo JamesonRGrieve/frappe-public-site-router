@@ -79,7 +79,9 @@ def language_urls(site, host, endpoint):
 		return seo.page_url(host, path), []
 	versions = site_languages.versions(site, original)
 	requested = frappe.local.flags.get("public_site_language")
-	current = next((row for row in versions if row.language == requested), None) or languages.default_row(versions)
+	current = next((row for row in versions if row.language == requested), None) or languages.default_row(
+		versions
+	)
 	if not current:
 		return seo.page_url(host, path), []
 	url = seo.page_url(*languages.address(current, host, path))

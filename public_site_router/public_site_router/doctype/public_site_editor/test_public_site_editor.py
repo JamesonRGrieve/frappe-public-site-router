@@ -567,7 +567,12 @@ class TestEditorCompanies(FrappeTestCase):
 
 	def test_a_permission_granted_by_hand_is_left_alone(self):
 		frappe.get_doc(
-			{"doctype": "User Permission", "user": COMPANY_EDITOR, "allow": "Company", "for_value": self.company}
+			{
+				"doctype": "User Permission",
+				"user": COMPANY_EDITOR,
+				"allow": "Company",
+				"for_value": self.company,
+			}
 		).insert()
 		site = self.make_site(COMPANY_SITE, "company-test", [COMPANY_EDITOR])
 		self.assertEqual(self.granted(), [])

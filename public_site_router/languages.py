@@ -77,7 +77,9 @@ def problems(rows: Sequence[Row], domains: Sequence[str], route_prefixes: Sequen
 	if len(hosts) != len(set(hosts)):
 		found.append("A domain serves two languages.")
 	found += [f"Domain {host} is not one of the site's domains." for host in hosts if host not in domains]
-	default_has_address = "The default language has no URL prefix or domain: its pages are at their own paths."
+	default_has_address = (
+		"The default language has no URL prefix or domain: its pages are at their own paths."
+	)
 	for row in rows:
 		if row.get("is_default") and (row.get("url_prefix") or row.get("domain")):
 			found.append(default_has_address)

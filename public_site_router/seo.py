@@ -198,9 +198,7 @@ def sitemap_xml(entries: list[SitemapEntry]) -> str:
 		for e in entries
 	)
 	xhtml = f' xmlns:xhtml="{XHTML_NAMESPACE}"' if any(e.alternates for e in entries) else ""
-	return (
-		f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="{SITEMAP_NAMESPACE}"{xhtml}>{urls}\n</urlset>\n'
-	)
+	return f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="{SITEMAP_NAMESPACE}"{xhtml}>{urls}\n</urlset>\n'
 
 
 def hreflang_links(alternates: Iterable[tuple[str, str]]) -> str:

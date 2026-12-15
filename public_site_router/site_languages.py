@@ -77,7 +77,9 @@ TRANSLATION_FIELDS = {
 
 def ensure_custom_fields():
 	"""after_migrate hook: the translation fields on Web Page, and on Blog Post where the blog app is (idempotent)."""
-	present = {doctype: rows for doctype, rows in TRANSLATION_FIELDS.items() if frappe.db.table_exists(doctype)}
+	present = {
+		doctype: rows for doctype, rows in TRANSLATION_FIELDS.items() if frappe.db.table_exists(doctype)
+	}
 	create_custom_fields(present, update=True)
 
 
@@ -154,15 +156,15 @@ def has_version(endpoint, language):
 		if original:
 			filters = {TRANSLATION_OF: original, TRANSLATION_LANGUAGE: language, "published": 1}
 			return bool(frappe.db.exists(doctype, filters))
-	return not (frappe.db.table_exists("Builder Page") and frappe.db.exists("Builder Page", {"route": endpoint}))
+	return not (
+		frappe.db.table_exists("Builder Page") and frappe.db.exists("Builder Page", {"route": endpoint})
+	)
 
 
 def versions(site, endpoint):
 	"""``site``'s language rows the page at ``endpoint`` has a version in: the default, and each other with one."""
 	return [
-		row
-		for row in site.get("languages") or []
-		if row.is_default or has_version(endpoint, row.language)
+		row for row in site.get("languages") or [] if row.is_default or has_version(endpoint, row.language)
 	]
 
 

@@ -52,7 +52,9 @@ class TestLanguageSitemap(unittest.TestCase):
 				("https://example.com/a", date(2026, 1, 3), alternates),
 			]
 		)
-		self.assertEqual([(e.loc, e.lastmod) for e in entries][0], ("https://example.com/a", date(2026, 1, 3)))
+		self.assertEqual(
+			[(e.loc, e.lastmod) for e in entries][0], ("https://example.com/a", date(2026, 1, 3))
+		)
 		self.assertEqual(entries[1].alternates, alternates)
 
 	def test_the_xml_carries_the_alternates(self) -> None:

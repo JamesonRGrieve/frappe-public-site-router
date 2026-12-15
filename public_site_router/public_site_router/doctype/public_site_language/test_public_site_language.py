@@ -109,7 +109,9 @@ class TestPublicSiteLanguages(FrappeTestCase):
 		locs = {entry.loc: entry for entry in site_seo.language_sitemap_entries(site)}
 		self.assertIn(f"https://{HOST}/fr/about", locs)
 		self.assertIn(f"https://{HOST}/about", locs)
-		self.assertNotIn(f"https://{HOST}/fr-about", locs, "a translation is listed as its original's version")
+		self.assertNotIn(
+			f"https://{HOST}/fr-about", locs, "a translation is listed as its original's version"
+		)
 		self.assertNotIn(f"https://{HOST}/fr", locs, "the home page has no French version")
 		self.assertIn(("x-default", f"https://{HOST}/about"), locs[f"https://{HOST}/fr/about"].alternates)
 		on_host(DE_HOST)

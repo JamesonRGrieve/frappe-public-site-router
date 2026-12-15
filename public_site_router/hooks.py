@@ -155,5 +155,7 @@ jinja = {
 		"public_site_router.site_animals.available_animal",
 		# The client's timesheet approval page (site_timesheets).
 		"public_site_router.site_timesheets.timesheet_for_approval",
+		# The tenant portal page (site_tenancies; only with frappe-rentals).
+		"public_site_router.site_tenancies.site_tenancies",
 	]
 }

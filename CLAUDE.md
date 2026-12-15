@@ -376,6 +376,20 @@ naming the client's Customer. ERPNext is a soft dependency.
 - **Billing:** a Sales Invoice `validate` hook refuses a timesheet that is Pending or Rejected. A timesheet never sent
   bills as before.
 
+## Tenant portal (`site_tenancies.py`; FDM 2026-12-15, App Map: Industry coverage, landlords)
+
+A signed-in tenant sees their rentals and leases with the site's company on the landlord's own site. frappe-rentals
+is a soft dependency, and nothing of it is imported.
+- **Page:** a Builder Page whose HTML calls the Jinja method `site_tenancies()`. It returns `signed_in`, `login_url`
+  (`/login?redirect-to=<this page>`) and `tenancies`.
+  - Without rentals, off a site host, or on a site with no company, it is a 404.
+  - A guest gets no agreements and the page shows the sign-in link.
+- **Which agreements:** submitted Rental Agreements of the site's company whose customer is one the user's Contact
+  links to, newest first. They are read with `get_all`, limited to those customers (App Map rule 12).
+- **Fields:** only Rental Agreement's own (`AGREEMENT_FIELDS`). The lease's details (term, current rent, notices)
+  belong to the renting app, which adds them through the `public_site_tenancy_details` hook: dotted paths, each
+  `fn(agreement) -> dict` of keys to add. psr holds no tenancy fields (FDM 2026-12-15).
+
 ## Languages (`languages.py` pure, `site_languages.py` Frappe; issue #4, with frappe-webshop #12)
 
 A Public Site's **Languages** (child **Public Site Language**: `language`, `is_default`, `url_prefix`, `domain`,

@@ -41,6 +41,13 @@ A breeder's site can list its available animals and litters from
 clearances on its own page and an inquiry form that creates a CRM lead naming the animal. Without frappe-farm
 these pages are 404s.
 
+A business can send a client a link to approve the hours on an ERPNext timesheet on its own site. The client
+approves, or rejects with a reason, and a timesheet waiting for an answer or rejected isn't invoiced.
+
+A landlord's site can show a signed-in tenant their rentals and leases from
+[frappe-rentals](https://git.zephyrex.dev/Zephyrex/frappe-rentals). The renting app adds the lease's own details
+through a hook. Without frappe-rentals the page is a 404.
+
 ## Install
 
 ```sh

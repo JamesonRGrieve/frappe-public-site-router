@@ -33,6 +33,12 @@ class TestAddresses(unittest.TestCase):
 			],
 		)
 
+	def test_without_a_default_there_is_no_x_default(self) -> None:
+		links = languages.alternates([FR, DE], "example.com", "about", seo.page_url)
+		self.assertEqual(
+			links, [("fr", "https://example.com/fr/about"), ("de", "https://de.example.com/about")]
+		)
+
 	def test_a_page_in_one_language_has_no_alternates(self) -> None:
 		self.assertEqual(languages.alternates([EN], "example.com", "about", seo.page_url), [])
 
@@ -56,6 +62,12 @@ class TestLanguageSitemap(unittest.TestCase):
 			[(e.loc, e.lastmod) for e in entries][0], ("https://example.com/a", date(2026, 1, 3))
 		)
 		self.assertEqual(entries[1].alternates, alternates)
+
+	def test_an_older_listing_keeps_the_newer_date(self) -> None:
+		entries = seo.language_sitemap_entries(
+			[("https://example.com/a", date(2026, 1, 3), ()), ("https://example.com/a", date(2026, 1, 2), ())]
+		)
+		self.assertEqual([(e.loc, e.lastmod) for e in entries], [("https://example.com/a", date(2026, 1, 3))])
 
 	def test_the_xml_carries_the_alternates(self) -> None:
 		alternates = (("fr", "https://example.com/fr/a"), ("x-default", "https://example.com/a"))

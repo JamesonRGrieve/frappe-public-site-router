@@ -5,6 +5,7 @@ route keeps the visitor's language, the canonical names the page's address in th
 list answers the webshop, and rows that can't be served are refused."""
 
 import frappe
+from frappe.auth import CookieManager
 from frappe.tests.utils import FrappeTestCase
 from public_site_router import router, site_languages, site_seo
 from public_site_router.public_site_router.doctype.public_site.test_public_site import (
@@ -116,6 +117,35 @@ class TestPublicSiteLanguages(FrappeTestCase):
 		self.assertIn(("x-default", f"https://{HOST}/about"), locs[f"https://{HOST}/fr/about"].alternates)
 		on_host(DE_HOST)
 		self.assertEqual(site_seo.language_sitemap_entries(site), [], "no page has a German version")
+
+	def test_the_language_is_kept_in_frappes_cookie(self) -> None:
+		saved = getattr(frappe.local, "cookie_manager", None)
+		frappe.local.cookie_manager = CookieManager()
+		try:
+			self.site_path(HOST, "fr/about")
+			cookie = frappe.local.cookie_manager.cookies[site_languages.LANGUAGE_COOKIE]
+			self.assertEqual(cookie["value"], "fr")
+		finally:
+			frappe.local.cookie_manager = saved
+
+	def test_a_page_that_is_no_web_page_or_post(self) -> None:
+		endpoint = f"{PREFIX}/nowhere"
+		self.assertEqual(site_languages.translated_endpoint(endpoint, "fr"), endpoint, "nothing to translate")
+		self.assertTrue(site_languages.has_version(endpoint, "fr"), "its text comes through _()")
+
+	def test_rows_naming_no_default_give_the_page_no_alternates(self) -> None:
+		site = frappe.get_doc("Public Site", SITE)
+		for row in site.languages:
+			row.is_default = 0
+		on_host(HOST)
+		url, alternates = site_seo.language_urls(site, HOST, f"{PREFIX}/home")
+		self.assertEqual((url, alternates), (f"https://{HOST}/", []), "no version: the page's own address")
+
+	def test_the_sitemap_xml_lists_the_versions(self) -> None:
+		on_host(HOST)
+		xml = site_seo.sitemap_xml()
+		self.assertIn(f"https://{HOST}/fr/about", xml)
+		self.assertIn('hreflang="x-default"', xml)
 
 	def test_a_translations_own_route_is_not_found(self) -> None:
 		with self.assertRaises(frappe.PageDoesNotExistError):

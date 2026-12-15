@@ -32,6 +32,7 @@
   "not_found_route",
   "column_break_pages",
   "privacy_route",
+  "timesheet_approval_route",
   "redirects_section",
   "redirects",
   "menus_section",
@@ -82,12 +83,12 @@
    "fieldtype": "Column Break"
   },
   {
+   "description": "The first domain in Domains: the site's canonical host.",
    "fieldname": "primary_domain",
    "fieldtype": "Data",
-   "label": "Primary Domain",
-   "read_only": 1,
    "in_list_view": 1,
-   "description": "The first domain in Domains: the site's canonical host."
+   "label": "Primary Domain",
+   "read_only": 1
   },
   {
    "description": "First route segment of this site's pages: the primary domain with dots as hyphens (zephyrex-ca).",
@@ -144,11 +145,11 @@
    "options": "Public Site Language"
   },
   {
+   "collapsible": 1,
+   "description": "Users who edit this site in Builder. With the Site Editor role they see only their sites' pages.",
    "fieldname": "editors_section",
    "fieldtype": "Section Break",
-   "label": "Editors",
-   "collapsible": 1,
-   "description": "Users who edit this site in Builder. With the Site Editor role they see only their sites' pages."
+   "label": "Editors"
   },
   {
    "fieldname": "editors",
@@ -216,6 +217,12 @@
    "fieldname": "privacy_route",
    "fieldtype": "Data",
    "label": "Privacy Page Route"
+  },
+  {
+   "description": "Route (under the prefix) of the page where a client approves a timesheet sent from the desk. Its body calls the Jinja method timesheet_for_approval().",
+   "fieldname": "timesheet_approval_route",
+   "fieldtype": "Data",
+   "label": "Timesheet Approval Route"
   },
   {
    "collapsible": 1,
@@ -354,7 +361,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-14 23:30:00.000000",
+ "modified": "2026-12-15 23:00:00.000000",
  "modified_by": "Administrator",
  "module": "Public Site Router",
  "name": "Public Site",

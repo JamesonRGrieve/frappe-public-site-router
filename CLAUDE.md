@@ -12,7 +12,7 @@ public websites, each isolated to its own host names. No Frappe fork: it uses Fr
   (`turnstile_site_key`, `turnstile_secret_key`; see **Form protection**), `home_route` (under the prefix, default `home`), `webshop_store` (name of a
   frappe-webshop fork `Webshop Store`, optional), `blog_category` (name of a blog-app `Blog Category`,
   optional, one site per category), `standalone_pages` (see **Page chrome**), `not_found_route` and
-  `privacy_route` (routes under the prefix; see **Routing** and **Analytics**), `security_headers`, `csp_mode` and `csp_sources` (see **Content Security Policy**), `content_signal`,
+  `privacy_route` (routes under the prefix; see **Routing** and **Analytics**), `timesheet_approval_route` (see **Client timesheet approval**), `security_headers`, `csp_mode` and `csp_sources` (see **Content Security Policy**), `content_signal`,
   `llms_txt` and `bing_site_auth` (see **SEO**), `domains` (child **Public Site Domain**, host
   names normalised to lowercase, no port; unique across sites).
 - **App Host** (named by `host`): `host`, `app_route`, `login_host`, `enabled`, `label`; see **App Hosts**.
@@ -355,6 +355,26 @@ and Frappe CRM. None of them is imported.
     only where both crm and farm are installed.
   - The animal, breed and message become Site Form Answer rows.
   - The lead is inserted ignoring permissions, because the visitor is a guest.
+
+## Client timesheet approval (`site_timesheets.py`; FDM 2026-12-15, App Map: Industry coverage, staffing)
+
+A client approves the hours billed to them on the business's own site. The timesheet is ERPNext's own: submitted, and
+naming the client's Customer. ERPNext is a soft dependency.
+- **Sending:** `request_approval(timesheet, contact, site)` (desk, needs write on the Timesheet).
+  - The contact must be one of the customer's, with an email.
+  - The Public Site must be enabled, have `timesheet_approval_route`, and belong to the timesheet's company (or have
+    no company).
+  - It makes a native Document Share Key (14 days) and emails `https://<canonical host>/<route>?key=<key>`.
+  - It marks the timesheet Pending in its `psr_client_*` fields. after_migrate adds those fields to Timesheet, only
+    where ERPNext is installed (allow on submit, read-only).
+- **Page:** a Builder Page at the route whose body calls the Jinja method `timesheet_for_approval()`. It returns the
+  customer, the employee, the period, the total hours, the lines and the answer so far.
+  - The page is a 404 for an unknown or expired key, for a timesheet never sent, and off its company's site.
+- **Answer:** the page posts to `answer(key, decision, note)` (guest POST, 10 a minute).
+  - It accepts Approved, or Rejected with a reason, once only.
+  - It records the time and adds a comment on the timesheet.
+- **Billing:** a Sales Invoice `validate` hook refuses a timesheet that is Pending or Rejected. A timesheet never sent
+  bills as before.
 
 ## Languages (`languages.py` pure, `site_languages.py` Frappe; issue #4, with frappe-webshop #12)
 

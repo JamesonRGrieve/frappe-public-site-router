@@ -75,6 +75,7 @@ class PublicSite(Document):
 		security_headers: DF.Check
 		site_name: DF.Data
 		standalone_pages: DF.Check
+		timesheet_approval_route: DF.Data | None
 		top_bar_items: DF.Table[PublicSiteMenuItem]
 		turnstile_secret_key: DF.Password | None
 		turnstile_site_key: DF.Data | None
@@ -100,7 +101,7 @@ class PublicSite(Document):
 		self.validate_menus()
 		site_languages.validate_languages(self)
 		self.home_route = self.home_route.strip("/")
-		for field in ("not_found_route", "privacy_route"):
+		for field in ("not_found_route", "privacy_route", "timesheet_approval_route"):
 			route = (self.get(field) or "").strip().strip("/")
 			if route and not ROUTE_PATTERN.match(route):
 				frappe.throw(

@@ -23,9 +23,10 @@ HOOK_FIELDS = {
 	"site_languages.py": "TRANSLATION_FIELDS",
 	"site_editor_companies.py": "USER_PERMISSION_FIELDS",
 	"site_animals.py": "LEAD_FIELDS",
+	"site_timesheets.py": "TIMESHEET_FIELDS",
 }
 # Doctypes of apps this app doesn't require: their classes can't be imported where the app is absent.
-SOFT_DOCTYPES = {"CRM Lead", "Blog Post"}
+SOFT_DOCTYPES = {"CRM Lead", "Blog Post", "Timesheet"}
 # Layout-only fieldtypes hold no value, so frappe's own generated types leave them out too.
 NO_VALUE = {"Section Break", "Column Break", "Tab Break", "HTML", "Heading", "Button", "Fold", "Image"}
 

@@ -109,6 +109,8 @@ after_migrate = [
 	"public_site_router.site_editor_companies.ensure_custom_fields",
 	# CRM Lead's Animal link, for a breeder site's inquiries (site_animals; only with crm and farm).
 	"public_site_router.site_animals.ensure_custom_fields",
+	# Timesheet's client-approval fields (site_timesheets; only with ERPNext).
+	"public_site_router.site_timesheets.ensure_custom_fields",
 ]
 
 # A site's Builder Pages name their clean URL as canonical (Builder prints its own canonical link from canonical_url).
@@ -128,6 +130,8 @@ doc_events = {
 		"before_insert": "public_site_router.site_forms.lead_before_insert",
 		"after_insert": "public_site_router.site_conversions.lead_after_insert",
 	},
+	# A timesheet waiting for its client's approval, or rejected, isn't billed (site_timesheets).
+	"Sales Invoice": {"validate": "public_site_router.site_timesheets.refuse_unapproved"},
 	# A post of a site's Blog Category is routed under that site's prefix (site_blog).
 	"Blog Post": {"validate": "public_site_router.site_blog.prefix_post_route"},
 }
@@ -149,5 +153,7 @@ jinja = {
 		"public_site_router.site_animals.available_animals",
 		"public_site_router.site_animals.available_litters",
 		"public_site_router.site_animals.available_animal",
+		# The client's timesheet approval page (site_timesheets).
+		"public_site_router.site_timesheets.timesheet_for_approval",
 	]
 }

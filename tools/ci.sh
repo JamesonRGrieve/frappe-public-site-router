@@ -101,7 +101,7 @@ KNOWN_UPSTREAM_FAILURES=()
 # app itself before devtools holds its files. Lint fetches it over https and runs `sync_app check` on the checkout:
 # any file that differs from the reference outside this knob block fails the gate (REFERENCE_DRIFT, rc 2). The fix is
 # `python3 -m devtools.sync_app sync <checkout>` at that commit, never a hand edit.
-DEVTOOLS_REF=8151d4950fe2b7f4417d4d8ea498bed1076b8fb2
+DEVTOOLS_REF=7e199a2810454fccdebee437c2c60e24a195889a
 # --------------------------------------------------------------------------------------------------------------------
 BENCH_DIR=/home/frappe/frappe-bench
 DB_ROOT_PASSWORD=ci-root
@@ -570,15 +570,50 @@ fi
 cd /
 # Any diagnostics, in full, for whoever lowers the counts; then the verdicts. A regression ends the gate here, in
 # the fast tier, before the site is built (Code Quality and Testing: slow tests run only after the fast tier passes).
-"$BENCH_DIR/env/bin/python" -c "import json,sys
-for d in json.load(open(sys.argv[1])).get('generalDiagnostics', []):
-    if d.get('severity') == 'error': print(f\"{d['file']}:{d['range']['start']['line'] + 1}: {d.get('rule', '')} {d['message'].splitlines()[0]}\")" \
-	"$QUALITY/basedpyright.out" 2>/dev/null | sed "s#^$ROOT/##" | sort || true
+# No cap: an owner fixes findings only from this log (checkers never run on a desktop), and a capped printout hid
+# every regression past it (vin-storyteller run 951: none of its +32 Python findings shown). basedpyright's errors,
+# tsc's, Biome's and vulture's are printed as one list in the form `file:line: rule message`, sorted by file, then by
+# line as a number. Each message is its first line; a checker's output that does not parse is printed whole after it.
+"$BENCH_DIR/env/bin/python" - "$ROOT" "$QUALITY" <<'FINDINGS' || true
+import json, re, sys
+from pathlib import Path
+
+root, quality = sys.argv[1].rstrip("/") + "/", Path(sys.argv[2])
+findings, unparsed = [], []
+
+def read(name):
+	path = quality / name
+	return path.read_text(errors="replace") if path.is_file() else ""
+
+def add(path, line, rule, message):
+	path = path[len(root):] if path.startswith(root) else path
+	findings.append((path, int(line), f"{path}:{line}: {rule} {message.splitlines()[0] if message else ''}".rstrip()))
+
+try:
+	for d in json.loads(read("basedpyright.out") or "{}").get("generalDiagnostics", []):
+		if d.get("severity") == "error":
+			add(d["file"], d["range"]["start"]["line"] + 1, d.get("rule", ""), d.get("message", ""))
+except (ValueError, KeyError, TypeError):
+	unparsed.append(("basedpyright", read("basedpyright.out")))
+for name, pattern in (
+	("tsc", r"^(?P<path>.+?)\((?P<line>\d+),\d+\): error (?P<rule>TS\d+): (?P<message>.*)$"),
+	("biome", r"^::\w+ title=(?P<rule>[^,]*),file=(?P<path>[^,]+),line=(?P<line>\d+)[^:]*::(?P<message>.*)$"),
+	("vulture", r"^(?P<path>.+?):(?P<line>\d+): (?P<message>.*?)(?P<rule>)$"),
+):
+	for text in read(f"{name}.out").splitlines():
+		match = re.match(pattern, text)
+		if match:
+			add(match["path"], match["line"], match["rule"] or name, match["message"])
+		elif text.strip() and not text.startswith(" "):
+			unparsed.append((name, text))
+for _, _, text in sorted(findings, key=lambda finding: finding[:2]):
+	print(text)
+for name, text in unparsed:
+	print(f"{name}: {text.replace(root, '')}")
+FINDINGS
 # type-coverage --detail's report, whole: its untyped identifiers with file, line and name (the field layout varies by
 # version, so it is printed as it is rather than parsed; webshop run 23).
 { cat "$QUALITY/type-coverage.out" 2>/dev/null | sed "s#$ROOT/##g"; } || true
-# No cap: an owner fixes findings only from this log (checkers never run on a desktop), so every line is printed.
-{ cat "$QUALITY/vulture.out" "$QUALITY/tsc.out" "$QUALITY/biome.out" 2>/dev/null | sed "s#^$ROOT/##"; } || true
 fast_status=0
 $RATCHET check fast "$QUALITY" "$BASELINE" "$QUALITY/verdicts.jsonl" || fast_status=$?
 case $fast_status in
@@ -592,9 +627,25 @@ install_apps="--install-app erpnext --install-app payments"
 for dep_name in "${dep_names[@]}"; do
 	install_apps+=" --install-app $dep_name"
 done
-frappe_limit 2400 "new-site" "bench new-site $SITE --db-root-password $DB_ROOT_PASSWORD --admin-password ci-admin --mariadb-user-host-login-scope=localhost $install_apps --install-app $APP >new-site.log 2>&1"
-as_frappe "bench --site $SITE set-config allow_tests true"
-setup_hook site
+# A failed install would otherwise end the gate with exit 1 and nothing printed: new-site's output goes to its log
+# (compliance f5f6335, construction 24d60bd). On any failure here the gate prints INSTALL_FAILED with the command,
+# the last 60 lines of new-site's log, and the tail of each bench, site and database log, then exits 1.
+install_failed() {
+	local status=$?
+	echo "INSTALL_FAILED $1 (exit $status) $(date -u +%T)"
+	tail -60 "$BENCH_DIR/new-site.log" 2>/dev/null | sed 's/^/new-site: /' || true
+	local log
+	for log in "$BENCH_DIR"/logs/*.log "$BENCH_DIR/sites/$SITE"/logs/*.log /var/log/mysql/error.log; do
+		[ -s "$log" ] || continue
+		echo "--- ${log#"$BENCH_DIR"/} (last 40 lines)"
+		tail -40 "$log" || true
+	done
+	exit 1
+}
+frappe_limit 2400 "new-site" "bench new-site $SITE --db-root-password $DB_ROOT_PASSWORD --admin-password ci-admin --mariadb-user-host-login-scope=localhost $install_apps --install-app $APP >new-site.log 2>&1" ||
+	install_failed new-site
+as_frappe "bench --site $SITE set-config allow_tests true" || install_failed "set-config allow_tests"
+setup_hook site || install_failed "setup site"
 
 step migrate
 # Twice: the second run proves the fixtures and patches converge instead of piling up.

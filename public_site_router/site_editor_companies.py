@@ -35,6 +35,7 @@ USER_PERMISSION_FIELDS = {
 			"insert_after": "hide_descendants",
 			"description": "Granted by Public Site Router for a site's editor; removed when they edit "
 			"no site of this company.",
+			"module": "Public Site Router",
 		}
 	],
 }

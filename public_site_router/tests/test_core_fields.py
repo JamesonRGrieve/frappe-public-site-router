@@ -112,6 +112,16 @@ class TestCoreFields(unittest.TestCase):
 	def test_declared_fields_match_the_hooks(self) -> None:
 		self.assertEqual(declared(), hooks())
 
+	def test_every_hook_field_carries_the_apps_module(self) -> None:
+		# Uninstall removes only the fields tagged with the app's module (the gate's FIELDS_WITHOUT_MODULE).
+		untagged = [
+			(doctype, row["fieldname"])
+			for doctype, rows in hook_fields().items()
+			for row in rows
+			if row.get("module") != "Public Site Router"
+		]
+		self.assertEqual(untagged, [])
+
 	def test_soft_doctypes_are_still_created_by_a_hook(self) -> None:
 		self.assertLessEqual(SOFT_DOCTYPES, set(hook_fields()))
 

@@ -44,6 +44,7 @@ TRANSLATION_FIELDS = {
 			"label": "Language",
 			"insert_after": "route",
 			"description": "With Translation Of: this page is that page in this language on its Public Site.",
+			"module": "Public Site Router",
 		},
 		{
 			"fieldname": "psr_translation_of",
@@ -52,6 +53,7 @@ TRANSLATION_FIELDS = {
 			"label": "Translation Of",
 			"insert_after": "psr_language",
 			"depends_on": "psr_language",
+			"module": "Public Site Router",
 		},
 	],
 	"Blog Post": [
@@ -62,6 +64,7 @@ TRANSLATION_FIELDS = {
 			"label": "Language",
 			"insert_after": "route",
 			"description": "With Translation Of: this post is that post in this language on its Public Site.",
+			"module": "Public Site Router",
 		},
 		{
 			"fieldname": "psr_translation_of",
@@ -70,6 +73,7 @@ TRANSLATION_FIELDS = {
 			"label": "Translation Of",
 			"insert_after": "psr_language",
 			"depends_on": "psr_language",
+			"module": "Public Site Router",
 		},
 	],
 }

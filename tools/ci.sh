@@ -4,8 +4,9 @@
 # The whole gate in ONE throwaway container: the Forgejo workflow runs it on every push and pull request
 # (.forgejo/workflows/ci.yml), and tools/runner-ci.sh runs the same script in a podman container on a build runner
 # while iterating. Runs as root inside the official ERPNext image the workflow pins. Steps, each stopping the gate:
-#   1. lint: ruff format --check and ruff check (pyproject.toml's settings), the ratchet's own tests, and its source
-#      scans (suppressions, unlinked TODOs, TODO(dry), doctypes without tests, !important, raw stylesheet colours);
+#   1. lint: the gate's files against frappe-devtools at DEVTOOLS_REF (sync_app check), ruff format --check and ruff
+#      check (pyproject.toml's settings), the ratchet's own tests, and its source scans (suppressions, unlinked
+#      TODOs, TODO(dry), doctypes without tests, !important, raw stylesheet colours);
 #   2. services: MariaDB and Redis inside the container (the runners have no service containers);
 #   3. apps: frappe and erpnext at prod's commits, payments at prod's commit, the app's required apps (DEPS) at their
 #      pinned commits, this checkout;
@@ -17,7 +18,8 @@
 #      run at its very end, after everything else has run, with the whole baseline to commit printed;
 #   5. install: a fresh site with erpnext, payments, the DEPS and this app;
 #   6. migrate: twice, and the second run must change nothing the app owns (fixtures converge);
-#   7. tests: every unit and integration test, with branch coverage of the app's code. The gate fails unless tests
+#   7. tests: every unit and integration test, with branch coverage of the app's code, while the site is served on
+#      its host_name (http://<SITE>:<SITE_PORT>, the name in /etc/hosts) for PDF renders. The gate fails unless tests
 #      ran, every `def test_…` in the tree is in the JUnit report, and coverage is 100% (a line may be excluded
 #      only with `# pragma: no cover` and the reason beside it). Patches and doctype dashboards are outside
 #      coverage, as frappe's own run omits them; each patch module must be imported by its dotted name in a test;
@@ -30,8 +32,8 @@
 # Copied from frappe-payment-moneris's tools/ci.sh (b29b9b5) and extended for the App Map's rule 20.
 #
 # A copy sets only the knobs below (APP, MODULE, PREFIX, SITE, DEPS, RUNTIME_PIP, TEST_PIP, PURE_TESTS, SETUP_HOOK,
-# FIXTURE_GEN, and the soft-fork knobs UPSTREAM_BASE, LINT_PATHS, FRONTEND_DIR, KNOWN_UPSTREAM_FAILURES) and changes
-# nothing else.
+# FIXTURE_GEN, DEVTOOLS_REF, and the soft-fork knobs UPSTREAM_BASE, LINT_PATHS, FRONTEND_DIR, KNOWN_UPSTREAM_FAILURES)
+# and changes nothing else; lint holds every other line to frappe-devtools' copy at DEVTOOLS_REF.
 #
 # usage (in the job container, from the checkout): bash tools/ci.sh
 {
@@ -95,6 +97,11 @@ FRONTEND_DIR=
 # the upstream commit and the failing run), or empty. A listed test may fail without failing the gate and is printed as
 # KNOWN_UPSTREAM_FAILURE; an unlisted failure stands. For a soft fork only; never for an app's own tests.
 KNOWN_UPSTREAM_FAILURES=()
+# The frappe-devtools commit (full id) whose app/ tree this gate's files must match, or empty only in the reference
+# app itself before devtools holds its files. Lint fetches it over https and runs `sync_app check` on the checkout:
+# any file that differs from the reference outside this knob block fails the gate (REFERENCE_DRIFT, rc 2). The fix is
+# `python3 -m devtools.sync_app sync <checkout>` at that commit, never a hand edit.
+DEVTOOLS_REF=8151d4950fe2b7f4417d4d8ea498bed1076b8fb2
 # --------------------------------------------------------------------------------------------------------------------
 BENCH_DIR=/home/frappe/frappe-bench
 DB_ROOT_PASSWORD=ci-root
@@ -144,6 +151,13 @@ REDIS_PORT="${REDIS_PORT:-6379}"
 DESK_PORT="${DESK_PORT:-}"
 DESK_START_SECONDS=120
 DESK_WAIT_SECONDS=900
+# The site is served here while the tests run (6380 on Forgejo): a PDF render fetches the page's /assets from the
+# site's host_name, and a refused connection fails the render while a missing asset is ignored (lending run 613,
+# bookings 207bd78: plutoprint "Cannot read http://bookings.test/assets/…"). Upstream's CI does the same, with an
+# /etc/hosts line and host_name http://test_site:8000. It is stopped before the desk check, which reuses the port on
+# a build runner, so the desk always starts from a server of its own.
+SITE_PORT="$((REDIS_PORT + 1))"
+SITE_START_SECONDS=120
 
 # prod-frappe's pins, read from NetBox SI 188's instance extensions (frappe ext 269, erpnext ext 270, payments
 # ext 272) on 2026-12-08. Move these with prod: a bench green on other commits is not deploy proof.
@@ -252,6 +266,18 @@ lint_files=('*.py')
 [ "${#LINT_PATHS[@]}" -eq 0 ] || lint_files=("${LINT_PATHS[@]}")
 (cd "$ROOT" && tracked "${lint_files[@]}" | xargs -0 "$LINT/bin/ruff" format --check --no-cache &&
 	tracked "${lint_files[@]}" | xargs -0 "$LINT/bin/ruff" check --no-cache)
+if [ -n "$DEVTOOLS_REF" ]; then
+	[[ "$DEVTOOLS_REF" =~ ^[0-9a-f]{40}$ ]] || { echo "DEVTOOLS_REF_NOT_PINNED $DEVTOOLS_REF"; exit 2; }
+	rm -rf /tmp/devtools && git init --quiet /tmp/devtools
+	limit 300 "fetch devtools" bash -c "git -C /tmp/devtools fetch --quiet --depth 1 \
+		https://git.zephyrex.dev/Zephyrex/frappe-devtools.git $DEVTOOLS_REF &&
+		git -C /tmp/devtools checkout --quiet FETCH_HEAD" || { echo "DEVTOOLS_FETCH_FAILED $DEVTOOLS_REF"; exit 2; }
+	(cd /tmp/devtools && limit 60 "reference check" "$BENCH_DIR/env/bin/python" -m devtools.sync_app check "$ROOT") ||
+		{ echo "REFERENCE_DRIFT: the files above differ from frappe-devtools $DEVTOOLS_REF (sync_app sync)"; exit 2; }
+	echo "reference: matches frappe-devtools $DEVTOOLS_REF"
+else
+	echo "reference: DEVTOOLS_REF is empty, the gate's files were not checked against frappe-devtools"
+fi
 rm -rf "$QUALITY" && mkdir -p "$QUALITY"
 (cd "$ROOT/tools" && limit 120 "ratchet tests" "$BENCH_DIR/env/bin/python" -m unittest discover -s . -p 'test_*.py') ||
 	{ echo "RATCHET_SELF_TEST failed"; exit 2; }
@@ -337,6 +363,9 @@ timeout_dump() {
 	tail -20 /var/log/mysql/error.log 2>/dev/null | sed 's/^/db-err: /'
 	echo "--- end dump"
 }
+# The site's name answers on loopback, for its host_name (SITE_PORT).
+printf '127.0.0.1 %s\n' "$SITE" >> /etc/hosts
+echo "hosts: $SITE -> 127.0.0.1"
 setup_hook() {
 	[ -n "$SETUP_HOOK" ] || return 0
 	limit 600 "setup $1" env SITE="$SITE" BENCH_DIR="$BENCH_DIR" DB_PORT="$DB_PORT" REDIS_PORT="$REDIS_PORT" \
@@ -523,14 +552,14 @@ if [ -n "$js_present" ]; then
 		measure tsc 300 $JS/node_modules/.bin/tsc -p /tmp/js/tsconfig.fork.json --pretty false
 		if [ "${#fork_js_added[@]}" -gt 0 ]; then
 			fork_tsconfig /tmp/js/tsconfig.added.json "${fork_js_added[@]}"
-			measure type-coverage 300 $JS/node_modules/.bin/type-coverage -p /tmp/js/tsconfig.added.json --strict --json-output
+			measure type-coverage 300 $JS/node_modules/.bin/type-coverage -p /tmp/js/tsconfig.added.json --strict --detail --json-output
 		else
 			echo '{"correctCount": 0, "totalCount": 0}' > "$QUALITY/type-coverage.out"; echo 0 > "$QUALITY/type-coverage.rc"
 		fi
 		measure biome 300 $JS/node_modules/.bin/biome lint --reporter=github --error-on-warnings "${fork_js[@]}"
 	else
 		measure tsc 300 $JS/node_modules/.bin/tsc -p "$ROOT/tools/js/tsconfig.json" --pretty false
-		measure type-coverage 300 $JS/node_modules/.bin/type-coverage -p "$ROOT/tools/js/tsconfig.json" --strict --json-output
+		measure type-coverage 300 $JS/node_modules/.bin/type-coverage -p "$ROOT/tools/js/tsconfig.json" --strict --detail --json-output
 		measure biome 300 bash -c "git -c safe.directory='*' ls-files -z -- '*.js' ':(exclude,glob)**/vendor/**' |
 	{ mapfile -d '' files; $JS/node_modules/.bin/biome lint --reporter=github --error-on-warnings \"\${files[@]}\"; }"
 	fi
@@ -545,6 +574,9 @@ cd /
 for d in json.load(open(sys.argv[1])).get('generalDiagnostics', []):
     if d.get('severity') == 'error': print(f\"{d['file']}:{d['range']['start']['line'] + 1}: {d.get('rule', '')} {d['message'].splitlines()[0]}\")" \
 	"$QUALITY/basedpyright.out" 2>/dev/null | sed "s#^$ROOT/##" | sort || true
+# type-coverage --detail's report, whole: its untyped identifiers with file, line and name (the field layout varies by
+# version, so it is printed as it is rather than parsed; webshop run 23).
+{ cat "$QUALITY/type-coverage.out" 2>/dev/null | sed "s#$ROOT/##g"; } || true
 # No cap: an owner fixes findings only from this log (checkers never run on a desktop), so every line is printed.
 { cat "$QUALITY/vulture.out" "$QUALITY/tsc.out" "$QUALITY/biome.out" 2>/dev/null | sed "s#^$ROOT/##"; } || true
 fast_status=0
@@ -621,6 +653,17 @@ skip_covered = True
 fail_under = 100
 RC
 chown "$(id -u frappe):$(id -g frappe)" "$BENCH_DIR/sites/.coveragerc"
+as_frappe "bench --site $SITE set-config host_name http://$SITE:$SITE_PORT"
+echo "   $(date -u +%T) $STEP:bench serve"
+su frappe -s /bin/bash -c "cd $BENCH_DIR && exec bench serve --port $SITE_PORT --noreload" >/tmp/site-serve.log 2>&1 &
+site_serve=$!
+for _ in $(seq "$SITE_START_SECONDS"); do
+	(exec 3<>"/dev/tcp/127.0.0.1/$SITE_PORT") 2>/dev/null && break
+	sleep 1
+done
+(exec 3<>"/dev/tcp/127.0.0.1/$SITE_PORT") 2>/dev/null ||
+	{ echo "SITE_SERVE_DOWN: bench serve never listened on $SITE_PORT"; cat /tmp/site-serve.log; exit 2; }
+echo "site $SITE served at http://$SITE:$SITE_PORT"
 set +e
 frappe_limit 3600 "run-tests" "bench --site $SITE run-tests --app $APP --coverage --junit-xml-output $JUNIT" 2>&1 | tee "$LOG"
 rc=${PIPESTATUS[0]}
@@ -634,7 +677,8 @@ if [ "$rc" != 0 ] && [ "${#KNOWN_UPSTREAM_FAILURES[@]}" -gt 0 ] && [ -s "$JUNIT"
 	for test in "${failed[@]}"; do
 		evidence=""
 		for known in "${KNOWN_UPSTREAM_FAILURES[@]}"; do
-			[ "${known%% *}" = "$test" ] && evidence="${known#* }"
+			# A failing subTest is reported as "<test> (key='value')"; it matches its test's entry (insights run 10).
+			[ "${known%% *}" = "${test%% (*}" ] && evidence="${known#* }"
 		done
 		if [ -n "$evidence" ]; then
 			echo "KNOWN_UPSTREAM_FAILURE $test ($evidence)"
@@ -662,15 +706,19 @@ if [ -n "$PURE_TESTS" ]; then
 	[ "$pure_rc" = 0 ] || { echo "PURE_TESTS_FAILED rc=$pure_rc"; [ "$rc" = 0 ] && rc=2; }
 	grep -Eq "^[1-9][0-9]* passed" "$LOG" || { echo "NO_PURE_TESTS_RAN"; rc=3; }
 fi
+# su's child is the server (bench execs into frappe's serve), so it is stopped by parent, as the desk's is below.
+pkill -P "$site_serve" || true
+wait "$site_serve" || true
 # Each defined test is keyed by its file's module and its name, so two files with a test of the same name count as two
 # (a name-only sort -u merged them: inventory 166 names for 168 tests, referrals 139 for 140). A JUnit testcase
 # matches when its classname has the module as a dotted segment (unittest's <module>.<Class>, pytest's dotted path)
-# and its name is the test's; pytest names a parametrized case test_x[…].
+# and its name is the test's; pytest names a parametrized case test_x[…], and unittest a failing subTest
+# "test_x (key='value')" with no plain test_x entry (insights run 9).
 mapfile -t DEFINED_TESTS < <(cd "$ROOT" && tracked "${test_dirs[@]}" | grep -z '/test_[^/]*\.py$' |
 	xargs -0 grep -HoP '^\s*def \Ktest_\w+' | sed -E 's#^(.*/)?([^/]+)\.py:#\2 #' | sort -u)
 for entry in "${DEFINED_TESTS[@]}"; do
 	read -r module test <<<"$entry"
-	grep -Eqs "classname=\"([^\"]*\.)?$module(\.[^\"]*)?\" name=\"$test(\"|\[)" "$JUNIT" "$PURE_JUNIT" ||
+	grep -Eqs "classname=\"([^\"]*\.)?$module(\.[^\"]*)?\" name=\"$test(\"|\[| \()" "$JUNIT" "$PURE_JUNIT" ||
 		{ echo "TEST_NOT_RUN $module.$test"; rc=4; }
 done
 # Coverage never measures patches (frappe omits them), so every tracked patch module must be imported by name in a

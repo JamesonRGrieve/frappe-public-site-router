@@ -250,9 +250,11 @@ def canonical_link(url: str) -> str:
 
 def rehost(url: str, from_hosts: set[str], host: str) -> str:
 	"""``url`` moved onto ``host`` when it is an absolute URL on one of ``from_hosts`` (e.g. the ERP's
-	own host, which Frappe uses for every absolute URL it builds); anything else unchanged."""
+	own host, which Frappe uses for every absolute URL it builds); anything else unchanged. The host is
+	matched without its port: an ERP served on one (``http://erp:6380``, the CI site) builds its URLs
+	with it."""
 	parts = urlsplit(url)
-	if parts.netloc and parts.netloc.lower() in from_hosts:
+	if parts.hostname and parts.hostname in from_hosts:
 		return urlunsplit(parts._replace(scheme=SCHEME, netloc=host))
 	return url
 

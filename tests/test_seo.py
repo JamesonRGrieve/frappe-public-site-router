@@ -274,6 +274,9 @@ class TestRehost:
 	def test_host_match_ignores_case(self):
 		assert seo.rehost("https://ERP.zephyrex.ca/x", self.ERP, "zephyrex.ca") == "https://zephyrex.ca/x"
 
+	def test_host_match_ignores_the_port(self):
+		assert seo.rehost("http://erp.zephyrex.ca:6380/x", self.ERP, "zephyrex.ca") == "https://zephyrex.ca/x"
+
 
 class TestSiteAssetUrl:
 	ERP = {"erp.zephyrex.ca"}

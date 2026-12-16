@@ -63,7 +63,7 @@ def customers_of(user: str) -> list[str]:
 		filters={"parenttype": "Contact", "parent": ["in", contacts], "link_doctype": "Customer"},
 		pluck="link_name",
 	)
-	return sorted(set(links))
+	return sorted({cstr(link) for link in links if link})
 
 
 def site_tenancies() -> dict[str, Any]:

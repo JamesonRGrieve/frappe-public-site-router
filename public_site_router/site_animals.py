@@ -107,7 +107,7 @@ def _photos(name: str) -> list[str]:
 		fields=["name", "file_name"],
 		order_by="creation asc",
 	)
-	return [cstr(row.name) for row in rows if animals.is_photo(cstr(row.file_name))]
+	return [cstr(row["name"]) for row in rows if animals.is_photo(cstr(row["file_name"]))]
 
 
 def photo_url(animal: str, file: str) -> str:
@@ -116,17 +116,17 @@ def photo_url(animal: str, file: str) -> str:
 
 
 def _animal(row: Row, base: str) -> animals.Animal:
-	name = cstr(row.name)
+	name = cstr(row["name"])
 	photos = _photos(name)
 	return animals.Animal(
 		name=name,
-		species=cstr(row.fm_species),
-		breed=cstr(row.fm_breed),
-		sex=cstr(row.fm_sex),
-		birth_date=cstr(row.fm_birth_date),
-		dam=cstr(row.fm_dam),
-		sire=cstr(row.fm_sire),
-		litter=cstr(row.batch_no),
+		species=cstr(row["fm_species"]),
+		breed=cstr(row["fm_breed"]),
+		sex=cstr(row["fm_sex"]),
+		birth_date=cstr(row["fm_birth_date"]),
+		dam=cstr(row["fm_dam"]),
+		sire=cstr(row["fm_sire"]),
+		litter=cstr(row["batch_no"]),
 		url=animals.detail_url(base, name),
 		photo=photo_url(name, photos[0]) if photos else "",
 	)
@@ -165,12 +165,12 @@ def _clearances(name: str) -> list[animals.Clearance]:
 	return animals.clearances(
 		[
 			animals.GenotypeRow(
-				kind=cstr(row.kind),
-				locus=cstr(row.locus),
-				status=cstr(row.status),
-				clearance=cstr(row.clearance),
-				grade=cstr(row.grade),
-				expires_on=cstr(row.expires_on),
+				kind=cstr(row["kind"]),
+				locus=cstr(row["locus"]),
+				status=cstr(row["status"]),
+				clearance=cstr(row["clearance"]),
+				grade=cstr(row["grade"]),
+				expires_on=cstr(row["expires_on"]),
 			)
 			for row in rows
 		]
@@ -196,15 +196,15 @@ def photo(animal: str, file: str) -> Response:
 	from frappe.utils.response import send_private_file
 
 	row = _available(animal)
-	if file not in _photos(cstr(row.name)):
+	if file not in _photos(cstr(row["name"])):
 		raise frappe.PageDoesNotExistError
 	found = frappe.db.get_value("File", file, ["file_name", "file_url", "is_private"], as_dict=True)
 	if not found:
 		raise frappe.PageDoesNotExistError
-	url = cstr(found.file_url)
-	if not found.is_private:
+	url = cstr(found["file_url"])
+	if not found["is_private"]:
 		return redirect(url)
-	return send_private_file(url.split("/private", 1)[1], filename=cstr(found.file_name))
+	return send_private_file(url.split("/private", 1)[1], filename=cstr(found["file_name"]))
 
 
 def _text(value: object, label: str, required: bool = True) -> str:
@@ -232,8 +232,8 @@ def inquire(
 		frappe.throw(_("Please enter a valid email address."), frappe.ValidationError)
 	first, _sep, last = full_name.partition(" ")
 	answers = [
-		("Animal", cstr(row.name)),
-		("Breed", cstr(row.fm_breed)),
+		("Animal", cstr(row["name"])),
+		("Breed", cstr(row["fm_breed"])),
 		("Message", _text(message, "Message", required=False)),
 	]
 	lead = frappe.new_doc(LEAD)
@@ -249,7 +249,7 @@ def inquire(
 	source = _text(page, "Page", required=False)
 	meta = frappe.get_meta(LEAD)
 	if meta.has_field(ANIMAL_FIELD):
-		lead.set(ANIMAL_FIELD, row.name)
+		lead.set(ANIMAL_FIELD, row["name"])
 	if meta.has_field("public_site"):
 		lead.set("public_site", site.name)
 	if meta.has_field(site_form_answers.TABLE_FIELD):

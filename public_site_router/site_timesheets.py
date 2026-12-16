@@ -14,7 +14,8 @@ is a 404."""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from datetime import date
+from typing import TYPE_CHECKING, cast
 
 import frappe
 from frappe import _
@@ -25,6 +26,7 @@ from public_site_router.router import get_request_site
 from public_site_router.site_seo import canonical_host
 
 if TYPE_CHECKING:
+	from frappe import _dict
 	from frappe.model.document import Document
 
 TIMESHEET = "Timesheet"
@@ -176,10 +178,13 @@ def _shared(key: str | None) -> Document | None:
 		["reference_docname", "expires_on"],
 		as_dict=True,
 	)
-	if not share or (share.expires_on and getdate(share.expires_on) < getdate(nowdate())):
+	if not share:
+		return None
+	expires_on = share["expires_on"]
+	if isinstance(expires_on, date) and expires_on < getdate():
 		return None
 	site = get_request_site()
-	doc = frappe.get_doc(TIMESHEET, cstr(share.reference_docname))
+	doc = frappe.get_doc(TIMESHEET, cstr(share["reference_docname"]))
 	if not site or (site.get("company") and site.get("company") != doc.get("company")):
 		return None
 	return doc if doc.get("psr_client_status") else None
@@ -197,7 +202,7 @@ def timesheet_for_approval() -> dict[str, object]:
 		"employee": cstr(doc.get("employee_name")),
 		"start_date": cstr(doc.get("start_date")),
 		"end_date": cstr(doc.get("end_date")),
-		"total_hours": float(doc.get("total_hours") or 0),
+		"total_hours": _number(doc.get("total_hours")),
 		"status": cstr(doc.get("psr_client_status")),
 		"note": cstr(doc.get("psr_client_note")),
 		"lines": [
@@ -205,12 +210,22 @@ def timesheet_for_approval() -> dict[str, object]:
 				"activity": cstr(row.get("activity_type")),
 				"project": cstr(row.get("project_name") or row.get("project")),
 				"from_time": cstr(row.get("from_time")),
-				"hours": float(row.get("hours") or 0),
+				"hours": _number(row.get("hours")),
 				"description": cstr(row.get("description")),
 			}
-			for row in doc.get("time_logs") or []
+			for row in _rows(doc, "time_logs")
 		],
 	}
+
+
+def _number(value: object) -> float:
+	"""A Float field's value as a float (0 when empty)."""
+	return float(value) if isinstance(value, int | float) else 0.0
+
+
+def _rows(doc: Document | _dict[str, object], table: str) -> list[Document]:
+	"""A document's child rows in `table` (none when it has none)."""
+	return cast("list[Document]", doc.get(table) or [])
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
@@ -238,9 +253,9 @@ def answer(key: str, decision: str, note: str = "") -> str:
 	return decision
 
 
-def refuse_unapproved(doc: Document, method: str | None = None) -> None:
+def refuse_unapproved(doc: Document | _dict[str, object], _method: str | None = None) -> None:
 	"""Sales Invoice validate: no billing of a timesheet waiting for its client's answer or rejected by them."""
-	rows = doc.get("timesheets") or []
+	rows = _rows(doc, "timesheets")
 	sheets = sorted({cstr(row.get("time_sheet")) for row in rows if row.get("time_sheet")})
 	if not sheets:
 		return

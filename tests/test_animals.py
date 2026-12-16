@@ -6,7 +6,14 @@ import pytest
 from public_site_router import animals
 
 
-def animal(name, litter="", breed="Border Collie", birth_date="2026-10-01", dam="DAM-1", sire="SIRE-1"):
+def animal(
+	name: str,
+	litter: str = "",
+	breed: str = "Border Collie",
+	birth_date: str = "2026-10-01",
+	dam: str = "DAM-1",
+	sire: str = "SIRE-1",
+) -> animals.Animal:
 	return animals.Animal(
 		name=name,
 		species="Dog",
@@ -21,7 +28,9 @@ def animal(name, litter="", breed="Border Collie", birth_date="2026-10-01", dam=
 	)
 
 
-def genotype(kind, locus="", status="", clearance="", grade="", expires_on=""):
+def genotype(
+	kind: str, locus: str = "", status: str = "", clearance: str = "", grade: str = "", expires_on: str = ""
+) -> animals.GenotypeRow:
 	return animals.GenotypeRow(
 		kind=kind, locus=locus, status=status, clearance=clearance, grade=grade, expires_on=expires_on
 	)
@@ -40,7 +49,7 @@ def genotype(kind, locus="", status="", clearance="", grade="", expires_on=""):
 		(None, False),
 	],
 )
-def test_only_photos_are_shown(file_name, expected):
+def test_only_photos_are_shown(file_name: str | None, expected: bool) -> None:
 	assert animals.is_photo(file_name) is expected
 
 
@@ -48,7 +57,7 @@ def test_only_photos_are_shown(file_name, expected):
 	("name", "expected"),
 	[("SN-0001", True), ("", False), ("a/b", False), (" SN", False), ("x" * 141, False), ("x" * 140, True)],
 )
-def test_an_animals_name_is_one_url_segment(name, expected):
+def test_an_animals_name_is_one_url_segment(name: str, expected: bool) -> None:
 	assert animals.valid_name(name) is expected
 
 

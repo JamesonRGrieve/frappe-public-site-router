@@ -59,7 +59,12 @@ class TestSiteTenancies(FrappeTestCase):
 		return stack
 
 	def test_a_404_without_rentals_a_site_or_its_company(self) -> None:
-		cases = ((None, ("rentals",)), (frappe._dict(company=""), ("rentals",)), (SITE, ("frappe",)))
+		no_company: frappe._dict[str, object] = frappe._dict(company="")
+		cases: list[tuple[object, tuple[str, ...]]] = [
+			(None, ("rentals",)),
+			(no_company, ("rentals",)),
+			(SITE, ("frappe",)),
+		]
 		for site, apps in cases:
 			with self.on_site(site=site, apps=apps), self.assertRaises(frappe.PageDoesNotExistError):
 				site_tenancies.site_tenancies()

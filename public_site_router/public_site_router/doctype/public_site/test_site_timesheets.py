@@ -6,6 +6,7 @@ and held back from billing while it waits or after it was rejected."""
 from __future__ import annotations
 
 import unittest
+from typing import cast
 from unittest.mock import patch
 
 import frappe
@@ -26,10 +27,10 @@ class TestSiteTimesheets(FrappeTestCase):
 	def setUp(self) -> None:
 		frappe.set_user("Administrator")
 		self.site = make_site(SITE, "tsa", ["hours.test"], company=COMPANY)
-		self.site.timesheet_approval_route = "timesheet"
+		self.site.set("timesheet_approval_route", "timesheet")
 		self.site.save()
 		other = make_site(OTHER, "tsb", ["other-hours.test"], company="_Test Company 1")
-		other.timesheet_approval_route = "timesheet"
+		other.set("timesheet_approval_route", "timesheet")
 		other.save()
 		clear_site_map()
 		self.form_dict = frappe.local.form_dict
@@ -111,7 +112,7 @@ class TestSiteTimesheets(FrappeTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			site_timesheets.request_approval(self.timesheet, self.contact, OTHER)
 		# A site with no approval page.
-		self.site.timesheet_approval_route = ""
+		self.site.set("timesheet_approval_route", "")
 		self.site.save()
 		with self.assertRaises(frappe.ValidationError):
 			site_timesheets.request_approval(self.timesheet, self.contact, SITE)
@@ -124,7 +125,7 @@ class TestSiteTimesheets(FrappeTestCase):
 		shown = site_timesheets.timesheet_for_approval()
 		summary = (shown["name"], shown["status"], shown["total_hours"])
 		self.assertEqual(summary, (self.timesheet, "Pending", 2.0))
-		(line,) = shown["lines"]
+		(line,) = cast("list[dict[str, object]]", shown["lines"])
 		self.assertEqual((line["hours"], line["description"]), (2.0, "Site visit"))
 
 	def test_the_page_is_a_404_for_a_bad_key_or_another_site(self) -> None:
@@ -159,7 +160,7 @@ class TestSiteTimesheets(FrappeTestCase):
 			site_timesheets.answer(key, "Rejected", "Too many hours")
 		frappe.set_user("Administrator")
 		self.assertEqual(self.status(), "Approved")
-		self.assertIsNone(site_timesheets.refuse_unapproved(self.invoice(self.timesheet)))
+		self.assertIsNone(site_timesheets.refuse_unapproved(self.invoice(self.timesheet, None)))
 
 	def test_a_rejection_needs_a_reason_and_holds_billing(self) -> None:
 		key = self.send()
@@ -171,16 +172,17 @@ class TestSiteTimesheets(FrappeTestCase):
 		note = frappe.db.get_value("Timesheet", self.timesheet, "psr_client_note")
 		self.assertEqual(note, "Two hours too many")
 		with self.assertRaises(frappe.ValidationError):
-			site_timesheets.refuse_unapproved(self.invoice(self.timesheet))
+			site_timesheets.refuse_unapproved(self.invoice(self.timesheet, None))
 		with self.assertRaises(frappe.PermissionError):
 			site_timesheets.answer("nope", "Approved")
 
 	def test_a_pending_timesheet_is_not_billed_and_an_unsent_one_is(self) -> None:
 		self.send()
 		with self.assertRaises(frappe.ValidationError):
-			site_timesheets.refuse_unapproved(self.invoice(self.timesheet))
-		self.assertIsNone(site_timesheets.refuse_unapproved(self.invoice(self.new_timesheet())))
-		self.assertIsNone(site_timesheets.refuse_unapproved(frappe._dict(timesheets=[])))
+			site_timesheets.refuse_unapproved(self.invoice(self.timesheet, None))
+		self.assertIsNone(site_timesheets.refuse_unapproved(self.invoice(self.new_timesheet(), None)))
+		self.assertIsNone(site_timesheets.refuse_unapproved(self.invoice()))
 
-	def invoice(self, timesheet: str) -> frappe._dict[str, object]:
-		return frappe._dict(timesheets=[frappe._dict(time_sheet=timesheet), frappe._dict(time_sheet=None)])
+	def invoice(self, *timesheets: str | None) -> frappe._dict[str, object]:
+		rows: list[frappe._dict[str, object]] = [frappe._dict(time_sheet=sheet) for sheet in timesheets]
+		return frappe._dict(timesheets=rows)

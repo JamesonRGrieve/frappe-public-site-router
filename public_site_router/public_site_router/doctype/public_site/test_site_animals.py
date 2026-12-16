@@ -86,7 +86,7 @@ class Farm:
 		if isinstance(filters, str):
 			return self.file
 		wanted = filters.get("name")
-		return next((row for row in self.animals if row.name == wanted), None)
+		return next((row for row in self.animals if row["name"] == wanted), None)
 
 
 class TestSiteAnimals(FrappeTestCase):
@@ -221,7 +221,7 @@ class TestSiteAnimals(FrappeTestCase):
 			}
 		)
 		lead.set.assert_any_call(site_animals.ANIMAL_FIELD, "PUP-1")
-		lead.set.assert_any_call("public_site", SITE.name)
+		lead.set.assert_any_call("public_site", SITE["name"])
 		answers = [call.args[1] for call in lead.append.call_args_list]
 		self.assertEqual([row["question"] for row in answers], ["Animal", "Breed", "Message"])
 		self.assertEqual(len(answers[2]["answer"]), site_animals.MAX_TEXT)
@@ -239,9 +239,10 @@ class TestSiteAnimals(FrappeTestCase):
 		self.assertEqual(questions, ["Animal", "Breed"])
 
 	def test_an_inquiry_needs_a_name_and_a_valid_email(self) -> None:
-		for values in ({"full_name": " "}, {"email": "not-an-address"}):
-			with self.assertRaises(frappe.ValidationError):
-				self.inquire(**values)
+		with self.assertRaises(frappe.ValidationError):
+			self.inquire(full_name=" ")
+		with self.assertRaises(frappe.ValidationError):
+			self.inquire(email="not-an-address")
 
 	def test_an_inquiry_is_refused_without_crm(self) -> None:
 		with self.on_site(apps=["frappe", "farm"]), self.assertRaises(frappe.PageDoesNotExistError):

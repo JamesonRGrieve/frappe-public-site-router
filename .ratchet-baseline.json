@@ -1,6 +1,6 @@
 {
-	"python_type_errors": 1011,
-	"python_test_type_errors": 1701,
+	"python_type_errors": 1010,
+	"python_test_type_errors": 1689,
 	"python_type_completeness": 60.3704,
 	"python_dead_code": 3,
 	"js_type_errors": 0,
@@ -12,5 +12,8 @@
 	"doctype_test_gaps": 0,
 	"css_important": 0,
 	"css_raw_colours": 0,
-	"test_count": 970
+	"test_count": 970,
+	"methods": {
+		"python_type_completeness": 2
+	}
 }

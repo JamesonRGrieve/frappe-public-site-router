@@ -6,6 +6,7 @@ and held back from billing while it waits or after it was rejected."""
 from __future__ import annotations
 
 import unittest
+from datetime import timedelta
 from typing import cast
 from unittest.mock import patch
 
@@ -36,6 +37,7 @@ class TestSiteTimesheets(FrappeTestCase):
 		self.form_dict = frappe.local.form_dict
 		frappe.local.request_ip = "203.0.113.5"
 		self.contact = self.new_contact(CUSTOMER)
+		self.made = 0
 		self.timesheet = self.new_timesheet()
 
 	def tearDown(self) -> None:
@@ -58,13 +60,16 @@ class TestSiteTimesheets(FrappeTestCase):
 		return str(contact.insert(ignore_permissions=True).name)
 
 	def new_timesheet(self, submit: bool = True) -> str:
+		# Each a day before the last: ERPNext refuses two timesheets whose times overlap.
+		self.made += 1
+		start = now_datetime() - timedelta(days=self.made)
 		doc = frappe.get_doc(
 			{
 				"doctype": "Timesheet",
 				"company": COMPANY,
 				"customer": CUSTOMER,
 				"time_logs": [
-					{"from_time": now_datetime(), "hours": 2, "description": "Site visit", "is_billable": 1}
+					{"from_time": start, "hours": 2, "description": "Site visit", "is_billable": 1}
 				],
 			}
 		).insert(ignore_permissions=True)

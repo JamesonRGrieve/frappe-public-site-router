@@ -49,6 +49,8 @@ class TestSiteTenancies(FrappeTestCase):
 
 	def on_site(self, site: object = SITE, apps: tuple[str, ...] = ("frappe", "rentals"), user: str = TENANT):
 		stack = ExitStack()
+		# This app is always installed: frappe.get_attr checks the hook's app against get_installed_apps.
+		apps = (*apps, "public_site_router")
 		stack.enter_context(patch.object(site_tenancies, "get_request_site", return_value=site))
 		stack.enter_context(patch.object(frappe, "get_installed_apps", return_value=list(apps)))
 		stack.enter_context(patch.object(frappe, "get_all", side_effect=self.records.get_all))

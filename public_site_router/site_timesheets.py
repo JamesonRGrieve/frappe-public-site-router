@@ -21,7 +21,7 @@ import frappe
 from frappe import _
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 from frappe.rate_limiter import rate_limit
-from frappe.utils import add_days, cstr, getdate, now_datetime, nowdate
+from frappe.utils import add_days, cstr, flt, getdate, now_datetime, nowdate
 from public_site_router.router import get_request_site
 from public_site_router.site_seo import canonical_host
 
@@ -202,7 +202,7 @@ def timesheet_for_approval() -> dict[str, object]:
 		"employee": cstr(doc.get("employee_name")),
 		"start_date": cstr(doc.get("start_date")),
 		"end_date": cstr(doc.get("end_date")),
-		"total_hours": _number(doc.get("total_hours")),
+		"total_hours": flt(doc.get("total_hours")),
 		"status": cstr(doc.get("psr_client_status")),
 		"note": cstr(doc.get("psr_client_note")),
 		"lines": [
@@ -210,22 +210,12 @@ def timesheet_for_approval() -> dict[str, object]:
 				"activity": cstr(row.get("activity_type")),
 				"project": cstr(row.get("project_name") or row.get("project")),
 				"from_time": cstr(row.get("from_time")),
-				"hours": _number(row.get("hours")),
+				"hours": flt(row.get("hours")),
 				"description": cstr(row.get("description")),
 			}
-			for row in _rows(doc, "time_logs")
+			for row in cast("list[Document]", doc.get("time_logs") or [])
 		],
 	}
-
-
-def _number(value: object) -> float:
-	"""A Float field's value as a float (0 when empty)."""
-	return float(value) if isinstance(value, int | float) else 0.0
-
-
-def _rows(doc: Document | _dict[str, object], table: str) -> list[Document]:
-	"""A document's child rows in `table` (none when it has none)."""
-	return cast("list[Document]", doc.get(table) or [])
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
@@ -255,7 +245,7 @@ def answer(key: str, decision: str, note: str = "") -> str:
 
 def refuse_unapproved(doc: Document | _dict[str, object], _method: str | None = None) -> None:
 	"""Sales Invoice validate: no billing of a timesheet waiting for its client's answer or rejected by them."""
-	rows = _rows(doc, "timesheets")
+	rows = cast("list[Document]", doc.get("timesheets") or [])
 	sheets = sorted({cstr(row.get("time_sheet")) for row in rows if row.get("time_sheet")})
 	if not sheets:
 		return

@@ -72,10 +72,25 @@ STORE_PAGE_SEGMENTS = frozenset(
 	{"cart", "all-products", "shop-by-category", "product_search", "order", "wishlist", "customer_reviews"}
 )
 # frappe-auction's pages (first path segment), served like the webshop's own on a site with a Webshop Store:
-# the listing and each Auction (`auctions`, `auctions/<slug>`), the signed-in card-hold page, and the payment
-# apps' hold pages. frappe-auction scopes them to the host's store (a WebsiteGenerator with no_cache, so the
-# per-route page cache never carries one store's auctions to another host); never in a site's sitemap.
-AUCTION_PAGE_SEGMENTS = frozenset({"auctions", "auction-hold", "square_hold", "helcim_hold"})
+# the listing and each Auction (`auctions`, `auctions/<slug>`) and the signed-in card-hold page.
+# frappe-auction scopes them to the host's store (a WebsiteGenerator with no_cache, so the per-route page
+# cache never carries one store's auctions to another host); never in a site's sitemap.
+AUCTION_PAGE_SEGMENTS = frozenset({"auctions", "auction-hold"})
+# The card pages a store's checkout and an auction's hold send the buyer to (first path segment), served on a
+# site with a Webshop Store: the payment apps' checkout and hold pages, and the payments app's result pages
+# they return to. Each is the buyer's own payment request, never in a site's sitemap.
+PAYMENT_PAGE_SEGMENTS = frozenset(
+	{
+		"square_checkout",
+		"square_hold",
+		"helcim_checkout",
+		"helcim_hold",
+		"moneris_checkout",
+		"moneris_hold",
+		"payment-success",
+		"payment-failed",
+	}
+)
 # The webshop's page generators and the field that publishes each (an Item Group is shown by its
 # website generator's condition field; it has no ``published``).
 STORE_GENERATOR_DOCTYPES = {"Website Item": "published", "Item Group": "show_in_website"}
@@ -229,8 +244,7 @@ def is_shared_route(site, path):
 		return False
 	return (
 		path in STORE_ACCOUNT_ROUTES
-		or path.split("/", 1)[0] in STORE_PAGE_SEGMENTS
-		or path.split("/", 1)[0] in AUCTION_PAGE_SEGMENTS
+		or path.split("/", 1)[0] in STORE_PAGE_SEGMENTS | AUCTION_PAGE_SEGMENTS | PAYMENT_PAGE_SEGMENTS
 		or is_store_generator_route(path)
 	)
 

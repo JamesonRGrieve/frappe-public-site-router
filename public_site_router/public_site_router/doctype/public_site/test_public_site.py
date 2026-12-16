@@ -201,6 +201,12 @@ class TestPublicSiteRouting(FrappeTestCase):
 			"auction-hold",
 			"square_hold",
 			"helcim_hold",
+			"square_checkout",
+			"helcim_checkout",
+			"moneris_checkout",
+			"moneris_hold",
+			"payment-success",
+			"payment-failed",
 		):
 			# passed through unchanged: resolved exactly as on a host with no Public Site
 			on_host("erp.example.test")

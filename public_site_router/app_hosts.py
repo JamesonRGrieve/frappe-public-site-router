@@ -14,17 +14,20 @@
 
 Logging out deletes the session server-side, so every host's cookie for it stops working at once."""
 
+from __future__ import annotations
+
 import hmac
 import json
 import secrets
+from collections.abc import Callable
+from importlib import import_module
+from typing import Any, cast
 
 import werkzeug.utils
 from werkzeug.exceptions import HTTPException
 
 import frappe
 from frappe import _
-from frappe.apps import get_apps as frappe_get_apps
-from frappe.auth import LoginManager, clear_cookies
 from public_site_router import app_routing
 from public_site_router.app_routing import AppHost, RequestAction, normalize_host
 
@@ -43,12 +46,15 @@ GUEST = "Guest"
 def get_app_hosts() -> dict[str, AppHost]:
 	"""``{host: AppHost}`` for every enabled App Host."""
 
-	def build():
+	def build() -> dict[str, dict[str, Any]] | None:
 		# Installed but not yet migrated: no App Hosts rather than failing every request. Not cached.
 		if not frappe.db.table_exists("App Host"):
 			return None
-		rows = frappe.get_all(
-			"App Host", filters={"enabled": 1}, fields=["host", "app_route", "login_host", "label"]
+		rows = cast(
+			"list[Any]",
+			frappe.get_all(
+				"App Host", filters={"enabled": 1}, fields=["host", "app_route", "login_host", "label"]
+			),
 		)
 		return {
 			row.host: {
@@ -60,7 +66,9 @@ def get_app_hosts() -> dict[str, AppHost]:
 			for row in rows
 		}
 
-	hosts = frappe.cache.get_value(APP_HOST_MAP_CACHE_KEY, build) or {}
+	hosts = (
+		cast("dict[str, dict[str, Any]] | None", frappe.cache.get_value(APP_HOST_MAP_CACHE_KEY, build)) or {}
+	)
 	return {host: AppHost(**values) for host, values in hosts.items()}
 
 
@@ -86,7 +94,8 @@ def redirect(location: str) -> None:
 
 
 def deny() -> None:
-	frappe.respond_as_web_page(
+	respond_as_web_page = cast("Callable[..., Any]", frappe.respond_as_web_page)
+	respond_as_web_page(
 		_("Not Permitted"),
 		_("This sign-in link is invalid or has expired. Open the app again to sign in."),
 		http_status_code=HTTP_FORBIDDEN,
@@ -129,23 +138,23 @@ def before_request() -> None:
 
 
 def token_cache_key(token: str) -> bytes:
-	return frappe.cache.make_key(f"{HANDOFF_TOKEN_CACHE_PREFIX}{token}")
+	return cast("bytes", frappe.cache.make_key(f"{HANDOFF_TOKEN_CACHE_PREFIX}{token}"))
 
 
-def store_token(payload: dict) -> str:
+def store_token(payload: dict[str, Any]) -> str:
 	"""A new single-use token for ``payload``, expiring in HANDOFF_TOKEN_TTL_SECONDS. Stored in Redis directly (not
 	frappe.cache.set_value, which also keeps the value in this request's local cache)."""
 	token = secrets.token_urlsafe(HANDOFF_TOKEN_BYTES)
-	frappe.cache.set(token_cache_key(token), json.dumps(payload), ex=HANDOFF_TOKEN_TTL_SECONDS)
+	cast("Any", frappe.cache).set(token_cache_key(token), json.dumps(payload), ex=HANDOFF_TOKEN_TTL_SECONDS)
 	return token
 
 
-def take_token(token: str) -> dict | None:
+def take_token(token: str) -> dict[str, Any] | None:
 	"""The payload of ``token``, deleted in the same Redis command (GETDEL), so a token works once."""
 	if not token:
 		return None
-	value = frappe.cache.getdel(token_cache_key(token))
-	return json.loads(value) if value else None
+	value = cast("Any", frappe.cache).getdel(token_cache_key(token))
+	return cast("dict[str, Any]", json.loads(value)) if value else None
 
 
 @frappe.whitelist(allow_guest=True, methods=["GET"])
@@ -189,10 +198,11 @@ def accept(token: str) -> None:
 		return deny()
 	# Frappe's own resume path (as frappe.www.login.login_via_token does): Session reads the sid from form_dict and
 	# validates it (expiry, session end, IP restriction); set_user_info sets sid and the companion cookies.
+	auth = import_module("frappe.auth")
 	frappe.local.form_dict.sid = payload["sid"]
-	frappe.local.login_manager = LoginManager()
+	frappe.local.login_manager = auth.LoginManager()
 	if frappe.session.user != payload.get("user") or frappe.session.user == GUEST:
-		clear_cookies()
+		auth.clear_cookies()
 		return deny()
 	cookie_manager = frappe.local.cookie_manager
 	# This request started signed out; if it carried a stale sid, Frappe queued the old cookies for deletion, and
@@ -208,7 +218,7 @@ def request_app_links() -> tuple[dict[str, str], str | None]:
 	return app_routing.app_links(app_hosts, host), app_routing.fallback_host(app_hosts, host)
 
 
-def update_website_context(context) -> None:
+def update_website_context(context: Any) -> None:
 	"""update_website_context hook: on a login or app host, the boot data the desk (``app_data``: apps screen and app
 	switcher) and website pages (``apps_data``) render from links each app with an App Host on that host, and on an
 	app host every other app on the login host."""
@@ -229,18 +239,19 @@ def update_website_context(context) -> None:
 
 
 @frappe.whitelist()
-def get_apps() -> list[dict]:
+def get_apps() -> list[dict[str, Any]]:
 	"""Override of ``frappe.apps.get_apps`` (the app menus of Frappe's own app frontends, e.g. CRM's), with each app
 	that has an App Host linked on that host, and on an app host every other app on the login host."""
+	frappe_get_apps = cast("Callable[[], list[dict[str, Any]]]", import_module("frappe.apps").get_apps)
 	links, fallback = request_app_links()
 	return app_routing.rewrite_apps(frappe_get_apps(), "route", links, fallback)
 
 
 @frappe.whitelist()
-def get_builder_apps() -> list[dict]:
+def get_builder_apps() -> list[dict[str, Any]]:
 	"""Override of ``builder.api.get_apps`` (Builder's own app menu, which lists Desk as ``/app``), rewritten the same
 	way. Builder's result is Redis-cached across hosts, so it is rewritten after the cache, per request."""
-	from builder.api import get_apps as builder_get_apps
+	builder_get_apps = cast("Callable[[], list[dict[str, Any]]]", import_module("builder.api").get_apps)
 
 	links, fallback = request_app_links()
 	return app_routing.rewrite_apps(builder_get_apps(), "route", links, fallback)

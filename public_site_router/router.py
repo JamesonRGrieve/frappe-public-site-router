@@ -29,10 +29,14 @@ the API are not website routes and are never affected. Hosts that belong to no P
 Rendered pages are cached by endpoint, and endpoints are host-specific here, so one
 site's cached HTML is never served on another site's host."""
 
+from __future__ import annotations
+
+from collections.abc import Callable
+from importlib import import_module
+from typing import Any, cast
 from urllib.parse import urlsplit, urlunsplit
 
 import frappe
-from frappe.website.path_resolver import resolve_path as frappe_resolve_path
 from public_site_router import analytics, csp, seo, site_languages
 from public_site_router.app_routing import normalize_host
 
@@ -96,19 +100,22 @@ PAYMENT_PAGE_SEGMENTS = frozenset(
 STORE_GENERATOR_DOCTYPES = {"Website Item": "published", "Item Group": "show_in_website"}
 
 
-def get_site_map():
+def get_site_map() -> dict[str, Any]:
 	"""{"hosts": {host: site}, "prefixes": {prefix: site}} for every enabled Public Site, plus
 	"closed_hosts": {host: site} for disabled ones (a site not yet launched, or taken down)."""
 
-	def build():
+	def build() -> dict[str, Any] | None:
 		# Installed but not yet migrated (hooks live, tables absent): route nothing rather
 		# than fail every web request. Not cached, so the map appears once migrate runs.
 		if not frappe.db.table_exists("Public Site"):
 			return None
-		sites = frappe.get_all("Public Site", fields=["name", "route_prefix", "enabled"])
+		sites = cast("list[Any]", frappe.get_all("Public Site", fields=["name", "route_prefix", "enabled"]))
 		enabled = {s.name for s in sites if s.enabled}
-		domains = frappe.get_all(
-			"Public Site Domain", filters={"parenttype": "Public Site"}, fields=["parent", "domain"]
+		domains = cast(
+			"list[Any]",
+			frappe.get_all(
+				"Public Site Domain", filters={"parenttype": "Public Site"}, fields=["parent", "domain"]
+			),
 		)
 		return {
 			"hosts": {normalize_host(d.domain): d.parent for d in domains if d.parent in enabled},
@@ -116,37 +123,37 @@ def get_site_map():
 			"prefixes": {s.route_prefix: s.name for s in sites if s.enabled},
 		}
 
-	return frappe.cache.get_value(SITE_MAP_CACHE_KEY, build) or {
+	return cast("dict[str, Any] | None", frappe.cache.get_value(SITE_MAP_CACHE_KEY, build)) or {
 		"hosts": {},
 		"closed_hosts": {},
 		"prefixes": {},
 	}
 
 
-def clear_site_map():
+def clear_site_map() -> None:
 	frappe.cache.delete_value(SITE_MAP_CACHE_KEY)
 
 
-def get_request_host():
+def get_request_host() -> str:
 	request = getattr(frappe.local, "request", None)
 	return normalize_host(request.host) if request else ""
 
 
-def get_request_site():
+def get_request_site() -> Any:
 	"""The Public Site serving this request, or None."""
 	host = get_request_host()
 	site = get_site_map()["hosts"].get(host) if host else None
 	return frappe.get_cached_doc("Public Site", site) if site else None
 
 
-def page_site(context):
+def page_site(context: Any) -> tuple[Any, str] | None:
 	"""``(site, endpoint)`` for a page render on a Public Site's host, for update_website_context hooks;
 	None off a site host, on technical pages and on 404s."""
 	site = get_request_site()
 	# The endpoint this router resolved for the request; Frappe's own path for `/` is its global home page (e.g.
 	# login), not the site's home.
 	resolved = frappe.local.flags.get("public_site_endpoint")
-	endpoint = (resolved or getattr(frappe.local, "path", None) or context.get("path") or "").strip("/")
+	endpoint = str(resolved or getattr(frappe.local, "path", None) or context.get("path") or "").strip("/")
 	not_found = context.get("http_status_code") == HTTP_NOT_FOUND or frappe.local.flags.get(
 		"public_site_not_found"
 	)
@@ -155,24 +162,24 @@ def page_site(context):
 	return site, endpoint
 
 
-def page_site_or_not_found(context):
+def page_site_or_not_found(context: Any) -> tuple[Any, str] | None:
 	"""``(site, endpoint)`` like ``page_site``, but also on the site's own Not Found page: it renders the site's header
 	and footer, with their forms (zephyrex.ca's Contact popover), so it needs what makes those forms work."""
 	site = get_request_site()
 	resolved = frappe.local.flags.get("public_site_endpoint")
-	endpoint = (resolved or getattr(frappe.local, "path", None) or context.get("path") or "").strip("/")
+	endpoint = str(resolved or getattr(frappe.local, "path", None) or context.get("path") or "").strip("/")
 	if not site or endpoint in TECHNICAL_ROUTES:
 		return None
 	return site, endpoint
 
 
-def get_request_store():
+def get_request_store() -> str | None:
 	"""webshop_store_resolver hook (frappe-webshop fork): this request's Webshop Store."""
 	site = get_request_site()
 	return (site.get("webshop_store") or None) if site else None
 
 
-def get_request_public_route(route):
+def get_request_public_route(route: str) -> str:
 	"""webshop_route_resolver hook (frappe-webshop fork): the path a stored route is served at on this
 	request's host. A store page routed under the site's own prefix (``<prefix>/<slug>``, as an importer
 	names a business's items so two stores never collide) is linked as ``<slug>``; any other route, or
@@ -184,33 +191,30 @@ def get_request_public_route(route):
 	return route[len(prefix) :] if route.startswith(prefix) else route
 
 
-def page_exists(route):
+def page_exists(route: str) -> bool:
 	for doctype in ROUTED_DOCTYPES:
 		if frappe.db.table_exists(doctype) and frappe.db.exists(doctype, {"route": route, "published": 1}):
 			return True
 	return is_web_form_route(route) or is_dynamic_page_route(route)
 
 
-def is_dynamic_page_route(route):
+def is_dynamic_page_route(route: str) -> bool:
 	"""A page of a published Web Page with a dynamic route (``<prefix>/storyteller/paint/<code>``); Frappe resolves
 	it to that Web Page and passes the parameters to its context."""
-	return any(
-		seo.matches_dynamic_route(page_route, route)
-		for page_route in frappe.get_all(
-			"Web Page", filters={"published": 1, "dynamic_route": 1}, pluck="route"
-		)
+	routes = cast(
+		"list[str]",
+		frappe.get_all("Web Page", filters={"published": 1, "dynamic_route": 1}, pluck="route"),
 	)
+	return any(seo.matches_dynamic_route(page_route, route) for page_route in routes)
 
 
-def is_web_form_route(route):
+def is_web_form_route(route: str) -> bool:
 	"""A published Web Form's own route or one of its sub-pages (new, list, <name>, <name>/edit)."""
-	return any(
-		route == form_route or route.startswith(f"{form_route}/")
-		for form_route in frappe.get_all("Web Form", filters={"published": 1}, pluck="route")
-	)
+	routes = cast("list[str]", frappe.get_all("Web Form", filters={"published": 1}, pluck="route"))
+	return any(route == form_route or route.startswith(f"{form_route}/") for form_route in routes)
 
 
-def is_store_generator_route(route):
+def is_store_generator_route(route: str) -> bool:
 	"""A published Website Item or Item Group page (the webshop's product and category pages)."""
 	return any(
 		frappe.db.table_exists(doctype) and frappe.db.exists(doctype, {"route": route, field: 1})
@@ -218,7 +222,7 @@ def is_store_generator_route(route):
 	)
 
 
-def is_site_blog_post(site, route):
+def is_site_blog_post(site: Any, route: str) -> bool:
 	"""A published Blog Post (blog app) in ``site``'s Blog Category, routed ``route``."""
 	category = site.get("blog_category")
 	return bool(
@@ -228,15 +232,15 @@ def is_site_blog_post(site, route):
 	)
 
 
-def site_home(site):
+def site_home(site: Any) -> str:
 	"""The route ``/`` maps to: a blog site's category listing, else its home page."""
 	category = site.get("blog_category")
 	if category:
-		return frappe.db.get_value("Blog Category", category, "route")
+		return str(frappe.db.get_value("Blog Category", category, "route") or "")
 	return f"{site.route_prefix}/{site.home_route}"
 
 
-def is_shared_route(site, path):
+def is_shared_route(site: Any, path: str) -> bool:
 	"""Whether ``path`` (not one of ``site``'s own pages) may be served on ``site``'s hosts."""
 	if path in TECHNICAL_ROUTES:
 		return True
@@ -249,13 +253,13 @@ def is_shared_route(site, path):
 	)
 
 
-def not_found_endpoint(site):
+def not_found_endpoint(site: Any) -> str | None:
 	"""The endpoint of ``site``'s own Not Found page (its ``not_found_route`` under its prefix), or None."""
 	route = (site.get("not_found_route") or "").strip("/")
 	return f"{site.route_prefix}/{route}" if route else None
 
 
-def site_endpoint(site, path, prefixes):
+def site_endpoint(site: Any, path: str, prefixes: dict[str, Any]) -> str | None:
 	"""The route ``path`` maps to on ``site``'s hosts (None = pass through unchanged)."""
 	if not path:
 		return site_home(site)
@@ -279,7 +283,7 @@ def site_endpoint(site, path, prefixes):
 	raise frappe.PageDoesNotExistError
 
 
-def site_path(site, path):
+def site_path(site: Any, path: str) -> str:
 	"""The route ``path`` resolves to on ``site``'s hosts, in the request's language (``site_languages``): a language
 	prefix is taken off first, a translation's own route is a 404, and the language's translation of a page is served
 	in its place. A site's own page without a prefix is in its default language; a shared route without one keeps the
@@ -295,14 +299,14 @@ def site_path(site, path):
 	return endpoint or path
 
 
-def get_request_price_list():
+def get_request_price_list() -> str | None:
 	"""webshop_price_list_resolver hook (frappe-webshop fork, #12): the price list of the request's language on its
 	Public Site, or None."""
 	site = get_request_site()
 	return site_languages.price_list(site, frappe.local.lang) if site else None
 
 
-def resolve_path(path):
+def resolve_path(path: str) -> str:
 	"""website_path_resolver hook. A disabled site's hosts serve nothing (404), so a domain can go
 	live in DNS before its site launches without exposing the ERP's own website on it. A missing page on a
 	site with its own Not Found page (``not_found_route``) is that page, in the site's own design."""
@@ -326,14 +330,15 @@ def resolve_path(path):
 	return resolve_with_other_resolvers(path)
 
 
-def not_found_status(response, request):
+def not_found_status(response: Any, request: Any) -> None:
 	"""after_request hook: a page this router refused is a 404, not a 200 Not Found page, so search
 	engines drop it instead of indexing a soft 404."""
+	del request
 	if frappe.local.flags.get("public_site_not_found") and response.status_code == HTTP_OK:
 		response.status_code = HTTP_NOT_FOUND
 
 
-def security_headers(response, request):
+def security_headers(response: Any, request: Any) -> None:
 	"""after_request hook: on a site with Security Headers, every response on its hosts carries HSTS, nosniff, a
 	same-origin frame policy and a referrer policy, unless it already sets them; its Content-Security-Policy (or
 	the Report-Only form) when CSP is switched on; and none of Frappe's script-readable session-info cookies.
@@ -342,6 +347,7 @@ def security_headers(response, request):
 	without HttpOnly, for its own desk JavaScript. A site host has no use for them: a guest's carry only "Guest", so
 	they are dropped, and a signed-in user's are made HttpOnly on a site whose pages load none of Frappe's scripts
 	(Standalone Pages). This hook runs before Frappe writes its cookies, so it edits them in the cookie manager."""
+	del request
 	site = get_request_site()
 	if not (site and site.get("security_headers")):
 		return
@@ -371,7 +377,7 @@ def security_headers(response, request):
 				manager.cookies[name]["httponly"] = True
 
 
-def clean_location(site, location):
+def clean_location(site: Any, location: str) -> str:
 	"""``location`` with ``site``'s own route prefix removed, so it names the clean URL."""
 	url = urlsplit(location)
 	if url.netloc and normalize_host(url.netloc) != get_request_host():
@@ -386,9 +392,10 @@ def clean_location(site, location):
 	return urlunsplit(url._replace(path=path))
 
 
-def clean_redirect(response, request):
+def clean_redirect(response: Any, request: Any) -> None:
 	"""after_request hook: pages that redirect to their own route (a Web Form sends ``/<route>``
 	to ``/<route>/new``) name the prefixed endpoint, which is a 404 on the site's hosts."""
+	del request
 	location = response.headers.get("Location")
 	if not location or not 300 <= response.status_code < 400:
 		return
@@ -397,10 +404,16 @@ def clean_redirect(response, request):
 		response.headers["Location"] = clean_location(site, location)
 
 
-def resolve_with_other_resolvers(path):
+def resolve_with_other_resolvers(path: str) -> str:
 	"""Resolve ``path`` as the remaining chain would have (other apps' resolvers, else Frappe's)."""
-	endpoint = None
+	endpoint: str | None = None
+	get_attr = cast("Callable[[str], Callable[[str], str | None]]", frappe.get_attr)
 	for handler in frappe.get_hooks("website_path_resolver"):
 		if handler != OWN_RESOLVER:
-			endpoint = frappe.get_attr(handler)(path)
-	return endpoint if endpoint is not None else frappe_resolve_path(path)
+			endpoint = get_attr(handler)(path)
+	if endpoint is not None:
+		return endpoint
+	frappe_resolve_path = cast(
+		"Callable[[str], str]", import_module("frappe.website.path_resolver").resolve_path
+	)
+	return frappe_resolve_path(path)

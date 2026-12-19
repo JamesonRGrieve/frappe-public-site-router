@@ -32,11 +32,11 @@ site's cached HTML is never served on another site's host."""
 from __future__ import annotations
 
 from collections.abc import Callable
-from importlib import import_module
 from typing import Any, cast
 from urllib.parse import urlsplit, urlunsplit
 
 import frappe
+from frappe.website.path_resolver import resolve_path as frappe_resolve_path
 from public_site_router import analytics, csp, seo, site_languages
 from public_site_router.app_routing import normalize_host
 
@@ -411,9 +411,4 @@ def resolve_with_other_resolvers(path: str) -> str:
 	for handler in frappe.get_hooks("website_path_resolver"):
 		if handler != OWN_RESOLVER:
 			endpoint = get_attr(handler)(path)
-	if endpoint is not None:
-		return endpoint
-	frappe_resolve_path = cast(
-		"Callable[[str], str]", import_module("frappe.website.path_resolver").resolve_path
-	)
-	return frappe_resolve_path(path)
+	return endpoint if endpoint is not None else frappe_resolve_path(path)

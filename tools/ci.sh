@@ -57,7 +57,7 @@ DEPS=(
 )
 # The runtime requirements the app and its DEPS declare (pyproject dependencies), which their --no-deps installs
 # leave out: one exact pin per entry at the version prod's env runs, `name==x.y.z`. Frappe CRM needs twilio==8.5.0.
-RUNTIME_PIP=("jsmin==3.0.1" "csscompressor==0.9.5" "pandas==2.3.3" "duckdb==1.4.3" "litellm==1.95.0")
+RUNTIME_PIP=("jsmin==3.0.1" "csscompressor==0.9.5" "pandas==2.3.3" "duckdb==1.4.5" "litellm==1.103.2")
 # Packages only the tests need (fakes of outside services and the like), never the app's runtime dependencies: one
 # exact pin per entry, `name==x.y.z` (extras allowed, `name[extra]==x.y.z`), installed beside the test tools.
 TEST_PIP=()

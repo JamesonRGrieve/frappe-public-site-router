@@ -12,6 +12,7 @@ the Jinja method ``app_readme()``, which reads the route's ``app``; an unknown o
 is a 404, so a missing README never shows an error page and an unknown name never triggers a fetch."""
 
 import json
+from typing import TYPE_CHECKING
 
 import requests
 
@@ -21,6 +22,9 @@ from frappe.rate_limiter import rate_limit
 from frappe.utils import now_datetime
 from frappe.utils.html_utils import sanitize_html
 from public_site_router import readme
+
+if TYPE_CHECKING:
+	from frappe.database.database import FieldValue
 
 DOCTYPE = "App Readme"
 TIMEOUT_S = 10
@@ -38,7 +42,7 @@ def render(markdown: str, base: str) -> str:
 	return readme.absolute_links(readme.drop_title(html), base)
 
 
-def _read_capped(response) -> bytes | None:
+def _read_capped(response: requests.Response) -> bytes | None:
 	"""The response body, or None when it is larger than MAX_BYTES."""
 	body = b""
 	for chunk in response.iter_content(chunk_size=64 * 1024):
@@ -54,7 +58,7 @@ def refresh(name: str) -> str:
 	row = frappe.db.get_value(DOCTYPE, name, ["repo_url", "etag", "html"], as_dict=True)
 	if not row:
 		return "failed"
-	values = {"last_attempt": now_datetime()}
+	values: dict[str, FieldValue] = {"last_attempt": now_datetime()}
 	outcome = "failed"
 	try:
 		base = readme.repo_base(row.repo_url)
@@ -89,7 +93,7 @@ def refresh(name: str) -> str:
 	return outcome
 
 
-def refresh_all():
+def refresh_all() -> None:
 	"""Hourly: refresh every enabled App Readme (an unchanged README is a 304)."""
 	for name in frappe.get_all(DOCTYPE, filters={"enabled": 1}, pluck="name"):
 		try:
@@ -100,7 +104,7 @@ def refresh_all():
 			frappe.log_error(title=f"App Readme refresh failed: {name}")
 
 
-def queue_refresh(name: str):
+def queue_refresh(name: str) -> None:
 	"""Refetch one App Readme in the background (at most one queued job per app)."""
 	frappe.enqueue(
 		"public_site_router.app_readmes.refresh",

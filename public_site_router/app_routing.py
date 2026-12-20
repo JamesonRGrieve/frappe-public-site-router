@@ -13,6 +13,7 @@ import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from enum import Enum
+from typing import cast
 from urllib.parse import quote, urlencode, urlsplit
 
 APP_HOST_SCHEME = "https"
@@ -198,11 +199,14 @@ def rewrite_route(route: str | None, links: Mapping[str, str], fallback: str | N
 
 
 def rewrite_apps(
-	apps: Iterable[Mapping], route_key: str, links: Mapping[str, str], fallback: str | None = None
-) -> list[dict]:
+	apps: Iterable[Mapping[str, object]],
+	route_key: str,
+	links: Mapping[str, str],
+	fallback: str | None = None,
+) -> list[dict[str, object]]:
 	"""Copies of ``apps`` (Frappe's app lists) with each ``route_key`` rewritten by ``rewrite_route``."""
 	return [
-		{**app, route_key: rewrite_route(app.get(route_key), links, fallback)}
+		{**app, route_key: rewrite_route(cast("str | None", app.get(route_key)), links, fallback)}
 		if route_key in app
 		else dict(app)
 		for app in apps

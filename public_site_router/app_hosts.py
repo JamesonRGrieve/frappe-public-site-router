@@ -240,7 +240,7 @@ def update_website_context(context: Any) -> None:
 
 
 @frappe.whitelist()
-def get_apps() -> list[dict[str, Any]]:
+def get_apps() -> list[dict[str, object]]:
 	"""Override of ``frappe.apps.get_apps`` (the app menus of Frappe's own app frontends, e.g. CRM's), with each app
 	that has an App Host linked on that host, and on an app host every other app on the login host."""
 	links, fallback = request_app_links()
@@ -248,10 +248,10 @@ def get_apps() -> list[dict[str, Any]]:
 
 
 @frappe.whitelist()
-def get_builder_apps() -> list[dict[str, Any]]:
+def get_builder_apps() -> list[dict[str, object]]:
 	"""Override of ``builder.api.get_apps`` (Builder's own app menu, which lists Desk as ``/app``), rewritten the same
 	way. Builder's result is Redis-cached across hosts, so it is rewritten after the cache, per request."""
-	builder_get_apps = cast("Callable[[], list[dict[str, Any]]]", import_module("builder.api").get_apps)
+	builder_get_apps = cast("Callable[[], list[dict[str, object]]]", import_module("builder.api").get_apps)
 
 	links, fallback = request_app_links()
 	return app_routing.rewrite_apps(builder_get_apps(), "route", links, fallback)

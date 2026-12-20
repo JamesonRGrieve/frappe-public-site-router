@@ -64,7 +64,7 @@ def absolute_links(html: str, base: str) -> str:
 	"""Point the rendered README's relative links at the forge: an image (``src``) at the raw file on main, a link
 	(``href``) at the file's page on main. Fragments, absolute and protocol-relative URLs are left alone."""
 
-	def replace(match: re.Match) -> str:
+	def replace(match: re.Match[str]) -> str:
 		path = _repo_path(match.group("value"))
 		if path is None:
 			return match.group(0)

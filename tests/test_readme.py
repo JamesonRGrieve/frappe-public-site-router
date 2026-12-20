@@ -3,6 +3,7 @@
 
 import hashlib
 import hmac
+from typing import cast
 
 import pytest
 
@@ -137,7 +138,7 @@ class TestSignature:
 		"secret,signature", [("", "abc"), (None, "abc"), ("s3cret", None), ("s3cret", "")]
 	)
 	def test_missing_never_valid(self, secret: str | None, signature: str | None) -> None:
-		assert not readme.signature_valid(secret, b"{}", signature)
+		assert not readme.signature_valid(cast("str", secret), b"{}", signature)
 
 
 class TestPushedRepo:

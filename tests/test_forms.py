@@ -2,6 +2,8 @@
 """Unit tests for the pure form spam protection (no bench): site key validation, the Turnstile head snippet,
 the submitted token, the siteverify body and how Cloudflare's answer is judged."""
 
+from typing import cast
+
 import pytest
 
 from public_site_router import forms
@@ -18,7 +20,7 @@ class TestSiteKey:
 		"value", ["", None, "0x", "abc", "0x123", '0x4AAAAAAAB1"><script>', "0x4AAA AAAAB1cDeF"]
 	)
 	def test_invalid(self, value: str | None) -> None:
-		assert not forms.valid_site_key(value)
+		assert not forms.valid_site_key(cast("str", value))
 
 
 class TestHeadHtml:

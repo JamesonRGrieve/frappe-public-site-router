@@ -4,17 +4,32 @@ cookie's format (the same as the wp-conversion-tracking plugin's)."""
 
 import base64
 import json
+from typing import TypedDict, cast
 
 import pytest
 
 from public_site_router import conversions
 
-LEAD = {
+LEAD: dict[str, str | None] = {
 	"public_site": "zephyrex.ca",
 	"source": "Website",
 	"web_form": "contact-zephyrex-ca",
 	"email": "a@b.ca",
 }
+
+
+# An event that is one object, not a list of them.
+NOT_A_LIST = conversions.encode(cast("list[dict[str, object]]", {"e": "generate_lead"}))
+
+
+class LeadEventParams(TypedDict):
+	form_id: str
+	form_name: str
+
+
+class LeadEvent(TypedDict):
+	e: str
+	p: LeadEventParams
 
 
 class TestCountsAsLead:
@@ -35,7 +50,7 @@ class TestCountsAsLead:
 			{"email": " Someone@EXAMPLE.COM "},
 		],
 	)
-	def test_anything_else_does_not(self, change: dict[str, object]) -> None:
+	def test_anything_else_does_not(self, change: dict[str, str | None]) -> None:
 		assert not conversions.counts_as_lead(**(LEAD | change))
 
 	def test_a_lead_without_an_email_still_counts(self) -> None:
@@ -48,7 +63,7 @@ class TestPendingCookie:
 			"e": "generate_lead",
 			"p": {"form_id": "contact-zephyrex-ca", "form_name": "Contact"},
 		}
-		assert conversions.lead_event("f")["p"]["form_name"] == "f"
+		assert cast("LeadEvent", conversions.lead_event("f"))["p"]["form_name"] == "f"
 
 	def test_round_trip(self) -> None:
 		event = conversions.lead_event("contact-zephyrex-ca", "Contact — été")
@@ -65,21 +80,24 @@ class TestPendingCookie:
 		value = None
 		for i in range(conversions.MAX_PENDING + 3):
 			value = conversions.append(value, conversions.lead_event(f"f{i}"))
-		forms = [e["p"]["form_id"] for e in conversions.decode(value)]
+		forms = [cast("LeadEvent", e)["p"]["form_id"] for e in conversions.decode(value)]
 		assert forms == [f"f{i}" for i in range(3, conversions.MAX_PENDING + 3)]
 
-	@pytest.mark.parametrize("value", [None, "", "!!!", "e30", conversions.encode({"e": "generate_lead"})])
+	@pytest.mark.parametrize("value", [None, "", "!!!", "e30", NOT_A_LIST])
 	def test_malformed_values_decode_to_nothing(self, value: str | None) -> None:
 		assert conversions.decode(value) == []
 
 	def test_unknown_events_and_odd_params_are_dropped(self) -> None:
 		value = conversions.encode(
-			[
-				{"e": "purchase", "p": {}},
-				{"e": "generate_lead", "p": {"form_id": "f", "nested": {"x": 1}, "n": 2}},
-				{"e": "click_email", "p": "x"},
-				"junk",
-			]
+			cast(
+				"list[dict[str, object]]",
+				[
+					{"e": "purchase", "p": {}},
+					{"e": "generate_lead", "p": {"form_id": "f", "nested": {"x": 1}, "n": 2}},
+					{"e": "click_email", "p": "x"},
+					"junk",
+				],
+			)
 		)
 		assert conversions.decode(value) == [
 			{"e": "generate_lead", "p": {"form_id": "f", "n": 2}},

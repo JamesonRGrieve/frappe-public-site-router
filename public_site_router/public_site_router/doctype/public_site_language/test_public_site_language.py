@@ -4,6 +4,8 @@ request's language and serves the page's translation in its place, a translation
 route keeps the visitor's language, the canonical names the page's address in the language, the language's price
 list answers the webshop, and rows that can't be served are refused."""
 
+from typing import TYPE_CHECKING, cast
+
 import frappe
 from frappe.auth import CookieManager
 from frappe.tests.utils import FrappeTestCase
@@ -16,6 +18,9 @@ from public_site_router.public_site_router.doctype.public_site.test_public_site 
 from public_site_router.router import clear_site_map
 from public_site_router.tests import schema
 
+if TYPE_CHECKING:
+	from public_site_router.router import PublicSite
+
 SITE = "_Test Language Site"
 PREFIX = "zxl"
 HOST = "lang.test"
@@ -27,6 +32,8 @@ class TestPublicSiteLanguageSchema(schema.SchemaCase):
 
 
 class TestPublicSiteLanguages(FrappeTestCase):
+	"""A Public Site served in English, French and German."""
+
 	def setUp(self) -> None:
 		frappe.set_user("Administrator")
 		site_languages.ensure_custom_fields()
@@ -54,7 +61,7 @@ class TestPublicSiteLanguages(FrappeTestCase):
 			{"route": f"{PREFIX}/fr-about"},
 			{site_languages.TRANSLATION_OF: original, site_languages.TRANSLATION_LANGUAGE: "fr"},
 		)
-		self.lang = frappe.local.lang
+		self.lang: str = frappe.local.lang
 
 	def tearDown(self) -> None:
 		frappe.local.lang = self.lang
@@ -89,7 +96,7 @@ class TestPublicSiteLanguages(FrappeTestCase):
 		self.assertEqual(frappe.local.lang, "fr", "a shared route keeps the visitor's language")
 
 	def test_canonical_and_hreflang(self) -> None:
-		site = frappe.get_cached_doc("Public Site", SITE)
+		site = cast("PublicSite", frappe.get_cached_doc("Public Site", SITE))
 		self.site_path(HOST, "fr/about")
 		url, alternates = site_seo.language_urls(site, HOST, f"{PREFIX}/fr-about")
 		self.assertEqual(url, f"https://{HOST}/fr/about")
@@ -105,7 +112,7 @@ class TestPublicSiteLanguages(FrappeTestCase):
 		self.assertEqual((url, alternates), (f"https://{HOST}/", []), "untranslated: the default's address")
 
 	def test_the_sitemap_lists_each_version_on_its_host(self) -> None:
-		site = frappe.get_cached_doc("Public Site", SITE)
+		site = cast("PublicSite", frappe.get_cached_doc("Public Site", SITE))
 		on_host(HOST)
 		locs = {entry.loc: entry for entry in site_seo.language_sitemap_entries(site)}
 		self.assertIn(f"https://{HOST}/fr/about", locs)
@@ -134,7 +141,7 @@ class TestPublicSiteLanguages(FrappeTestCase):
 		self.assertTrue(site_languages.has_version(endpoint, "fr"), "its text comes through _()")
 
 	def test_rows_naming_no_default_give_the_page_no_alternates(self) -> None:
-		site = frappe.get_doc("Public Site", SITE)
+		site = cast("PublicSite", frappe.get_doc("Public Site", SITE))
 		for row in site.languages:
 			row.is_default = 0
 		on_host(HOST)
@@ -161,7 +168,7 @@ class TestPublicSiteLanguages(FrappeTestCase):
 		self.assertIsNone(router.get_request_price_list())
 
 	def test_rows_that_cant_be_served_are_refused(self) -> None:
-		site = frappe.get_doc("Public Site", SITE)
+		site = cast("PublicSite", frappe.get_doc("Public Site", SITE))
 		site.append("languages", {"language": "fr", "url_prefix": "fr2"})
 		with self.assertRaises(frappe.ValidationError):
 			site.save()

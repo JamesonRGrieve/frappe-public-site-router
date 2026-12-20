@@ -4,6 +4,7 @@ snippets, which providers a site gets, and which Referers count as page views.""
 
 import json
 import re
+from typing import cast
 
 import pytest
 
@@ -21,7 +22,7 @@ class TestGa4:
 		"value", ["", None, "UA-12345-1", "g-b30d03zzwz", "G-", "G-ABC", 'G-AB"><script>', "G-ABCD EFG"]
 	)
 	def test_invalid_ids(self, value: str | None) -> None:
-		assert not analytics.valid_ga4_id(value)
+		assert not analytics.valid_ga4_id(cast("str", value))
 
 	def test_snippet_is_the_google_tag_behind_consent(self) -> None:
 		snippet = analytics.ga4_snippet("G-B30D03ZZWZ")
@@ -157,7 +158,7 @@ class TestMatomo:
 		],
 	)
 	def test_rejects_non_https_or_odd_urls(self, url: str | None) -> None:
-		assert analytics.matomo_base(url) is None
+		assert analytics.matomo_base(cast("str", url)) is None
 
 	def test_site_id_is_numeric(self) -> None:
 		assert analytics.valid_matomo_site_id("3")
@@ -232,15 +233,30 @@ class TestVisitorId:
 
 
 class TestHeadSnippets:
-	def snippets(self, **overrides):
-		config = {
-			"view_tracking": True,
-			"ga4_measurement_id": "G-B30D03ZZWZ",
-			"matomo_url": "https://matomo.zephyrex.ca/",
-			"matomo_site_id": "2",
-			"log_endpoint": ENDPOINT,
-		}
-		return analytics.head_snippets(**(config | overrides))
+	def snippets(
+		self,
+		*,
+		view_tracking: bool = True,
+		ga4_measurement_id: str = "G-B30D03ZZWZ",
+		matomo_url: str = "https://matomo.zephyrex.ca/",
+		matomo_site_id: str = "2",
+		log_endpoint: str = ENDPOINT,
+		visitor_ids: bool = False,
+		privacy_url: str = "",
+		ga4_debug: bool = False,
+		runs_ads: bool = False,
+	) -> str:
+		return analytics.head_snippets(
+			view_tracking=view_tracking,
+			ga4_measurement_id=ga4_measurement_id,
+			matomo_url=matomo_url,
+			matomo_site_id=matomo_site_id,
+			log_endpoint=log_endpoint,
+			visitor_ids=visitor_ids,
+			privacy_url=privacy_url,
+			ga4_debug=ga4_debug,
+			runs_ads=runs_ads,
+		)
 
 	def test_every_configured_provider(self) -> None:
 		html = self.snippets()
@@ -286,7 +302,7 @@ class TestViewPath:
 			("https://zephyrex.ca/apple-guide", "apple-guide"),
 		],
 	)
-	def test_pages_on_the_sites_hosts(self, referer, expected) -> None:
+	def test_pages_on_the_sites_hosts(self, referer: str, expected: str) -> None:
 		assert analytics.view_path(referer, self.HOSTS) == expected
 
 	@pytest.mark.parametrize(
@@ -306,7 +322,7 @@ class TestViewPath:
 			"https://zephyrex.ca/private/files/a.pdf",
 		],
 	)
-	def test_everything_else_is_not_a_view(self, referer) -> None:
+	def test_everything_else_is_not_a_view(self, referer: str | None) -> None:
 		assert analytics.view_path(referer, self.HOSTS) is None
 
 
@@ -315,7 +331,9 @@ class TestReferrer:
 		assert analytics.clean_referrer("https://google.com/search?q=private") == "https://google.com/search"
 
 	def test_caps_the_length(self) -> None:
-		assert len(analytics.clean_referrer("https://a.ca/" + "x" * 500)) == analytics.REFERRER_MAX
+		assert (
+			len(cast("str", analytics.clean_referrer("https://a.ca/" + "x" * 500))) == analytics.REFERRER_MAX
+		)
 
 	def test_empty(self) -> None:
 		assert analytics.clean_referrer(None) is None

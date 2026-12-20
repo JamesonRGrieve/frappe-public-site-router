@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import unittest
 from datetime import timedelta
-from typing import cast
+from typing import TYPE_CHECKING, cast
 from unittest.mock import patch
 
 import frappe
@@ -17,6 +17,9 @@ from public_site_router import site_timesheets
 from public_site_router.public_site_router.doctype.public_site.test_public_site import make_site, on_host
 from public_site_router.router import clear_site_map
 
+if TYPE_CHECKING:
+	from public_site_router.router import PublicSite
+
 SITE = "_Test Timesheet Site"
 OTHER = "_Test Other Timesheet Site"
 COMPANY = "_Test Company"
@@ -25,20 +28,22 @@ CUSTOMER = "_Test Customer"
 
 @unittest.skipUnless("erpnext" in frappe.get_installed_apps(), "ERPNext not installed")
 class TestSiteTimesheets(FrappeTestCase):
+	"""Client approval of timesheets by emailed link, against ERPNext."""
+
 	def setUp(self) -> None:
 		frappe.set_user("Administrator")
-		self.site = make_site(SITE, "tsa", ["hours.test"], company=COMPANY)
+		self.site: PublicSite = make_site(SITE, "tsa", ["hours.test"], company=COMPANY)
 		self.site.set("timesheet_approval_route", "timesheet")
 		self.site.save()
 		other = make_site(OTHER, "tsb", ["other-hours.test"], company="_Test Company 1")
 		other.set("timesheet_approval_route", "timesheet")
 		other.save()
 		clear_site_map()
-		self.form_dict = frappe.local.form_dict
+		self.form_dict: frappe._dict[str, object] = frappe.local.form_dict
 		frappe.local.request_ip = "203.0.113.5"
-		self.contact = self.new_contact(CUSTOMER)
-		self.made = 0
-		self.timesheet = self.new_timesheet()
+		self.contact: str = self.new_contact(CUSTOMER)
+		self.made: int = 0
+		self.timesheet: str = self.new_timesheet()
 
 	def tearDown(self) -> None:
 		on_host(None)

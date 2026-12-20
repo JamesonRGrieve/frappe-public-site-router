@@ -5,7 +5,7 @@ endpoint on the app host (single-use, expiring token bound to its host and the a
 session cookies set host-only) and the desk's app links."""
 
 import time
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, TypedDict, cast
 from urllib.parse import parse_qs, urlsplit
 
 from werkzeug.exceptions import HTTPException
@@ -21,6 +21,24 @@ from public_site_router.tests import schema
 
 if TYPE_CHECKING:
 	from public_site_router.public_site_router.doctype.app_host.app_host import AppHost
+
+
+class AppsData(TypedDict):
+	"""``boot.apps_data``: the apps the website's app switcher lists."""
+
+	apps: list[dict[str, str]]
+	is_desk_apps: int
+
+
+class Boot(frappe._dict[str, object]):
+	"""The boot data of a page context (``update_website_context`` rewrites its app links)."""
+
+	app_data: list[dict[str, str]]
+	apps_data: AppsData
+
+
+class BootContext(frappe._dict[str, object]):
+	boot: Boot
 
 
 class TestAppHostSchema(schema.SchemaCase):
@@ -46,22 +64,23 @@ def on_request(
 	accept: str = BROWSER_ACCEPT,
 ) -> None:
 	"""Make the current request a real Werkzeug request (as Frappe serves it) with a fresh response and cookie jar."""
-	headers = {"Accept": accept}
+	headers = [("Accept", accept)]
 	if cookies:
-		headers["Cookie"] = "; ".join(f"{key}={value}" for key, value in cookies.items())
+		headers.append(("Cookie", "; ".join(f"{key}={value}" for key, value in cookies.items())))
 	environ = EnvironBuilder(
 		base_url=f"https://{host}", path=path, method=method, query_string=query, headers=headers
 	).get_environ()
-	frappe.local.request = Request(environ)
+	request = Request(environ)
+	frappe.local.request = request
 	frappe.local.request_ip = "127.0.0.1"
 	frappe.local.is_ajax = False
-	frappe.local.form_dict = frappe._dict(frappe.local.request.args.to_dict())
+	frappe.local.form_dict = frappe._dict(request.args.to_dict())
 	frappe.local.response = frappe._dict({"docs": []})
 	frappe.local.cookie_manager = CookieManager()
 
 
 def as_guest() -> None:
-	frappe.local.session = frappe._dict(user="Guest", sid="Guest", data=frappe._dict())
+	frappe.local.session = frappe._dict(user="Guest", sid="Guest", data=frappe._dict[str, object]())
 
 
 def make_app_host(host: str, app_route: str, login_host: str = LOGIN_HOST, enabled: int = 1) -> AppHost:
@@ -110,7 +129,7 @@ class TestAppHost(FrappeTestCase):
 		as_guest()
 		frappe.local.login_manager = LoginManager()
 		frappe.local.login_manager.login_as(USER)
-		return cast("str", frappe.session.sid)
+		return frappe.session.sid
 
 	def mint_token(self, target: str = CRM_HOST, next_path: str = "/crm/leads?view=list") -> tuple[str, str]:
 		sid = self.sign_in()
@@ -210,7 +229,7 @@ class TestAppHost(FrappeTestCase):
 			app_hosts.before_request()
 		except HTTPException as redirect:
 			self.assertEqual(cast("Response", redirect.response).status_code, app_hosts.HTTP_FOUND)
-			return cast("str", cast("Response", redirect.response).headers["Location"])
+			return cast("Response", redirect.response).headers["Location"]
 		return None
 
 	def test_root_opens_the_app_keeping_the_query(self) -> None:
@@ -218,7 +237,7 @@ class TestAppHost(FrappeTestCase):
 		self.assertEqual(self.before_request(CRM_HOST, "/", guest=False), "/crm")
 
 	def test_signed_out_app_page_goes_to_the_login_host(self) -> None:
-		location = urlsplit(self.before_request(CRM_HOST, "/crm/leads", query="view=list"))
+		location = urlsplit(cast("str", self.before_request(CRM_HOST, "/crm/leads", query="view=list")))
 		self.assertEqual((location.scheme, location.netloc), ("https", LOGIN_HOST))
 		self.assertEqual(location.path, "/api/method/public_site_router.app_hosts.handoff")
 		query = parse_qs(location.query)
@@ -338,7 +357,7 @@ class TestAppHost(FrappeTestCase):
 	def test_token_expires(self) -> None:
 		self.sid, token = self.mint_token()
 		key = app_hosts.token_cache_key(token)
-		self.assertLessEqual(frappe.cache.ttl(key), app_hosts.HANDOFF_TOKEN_TTL_SECONDS)
+		self.assertLessEqual(cast("int", frappe.cache.ttl(key)), app_hosts.HANDOFF_TOKEN_TTL_SECONDS)
 		frappe.cache.pexpire(key, 1)
 		time.sleep(0.05)
 		self.accept_on(CRM_HOST, token)
@@ -374,17 +393,20 @@ class TestAppHost(FrappeTestCase):
 
 	# desk links
 
-	def boot(self):
-		return frappe._dict(
-			app_data=[
-				{"app_name": "crm", "app_route": "/crm"},
-				{"app_name": "lms", "app_route": "/lms"},
-				{"app_name": "erpnext", "app_route": "/desk"},
-			],
-			apps_data={
-				"apps": [{"name": "crm", "route": "/crm"}, {"name": "hr", "route": "/hr"}],
-				"is_desk_apps": 0,
-			},
+	def boot(self) -> Boot:
+		return cast(
+			"Boot",
+			frappe._dict(
+				app_data=[
+					{"app_name": "crm", "app_route": "/crm"},
+					{"app_name": "lms", "app_route": "/lms"},
+					{"app_name": "erpnext", "app_route": "/desk"},
+				],
+				apps_data={
+					"apps": [{"name": "crm", "route": "/crm"}, {"name": "hr", "route": "/hr"}],
+					"is_desk_apps": 0,
+				},
+			),
 		)
 
 	def test_desk_links_apps_on_their_hosts(self) -> None:
@@ -398,7 +420,7 @@ class TestAppHost(FrappeTestCase):
 		]
 		for host, expected in ((LOGIN_HOST, on_login_host), (HR_HOST, on_app_host)):
 			on_request(host, "/desk")
-			context = frappe._dict(boot=self.boot())
+			context = cast("BootContext", frappe._dict(boot=self.boot()))
 			app_hosts.update_website_context(context)
 			self.assertEqual([app["app_route"] for app in context.boot.app_data], expected)
 			self.assertEqual(
@@ -409,14 +431,14 @@ class TestAppHost(FrappeTestCase):
 	def test_other_hosts_keep_frappes_links(self) -> None:
 		on_request("unrelated.apphost.test", "/desk")
 		boot = self.boot()
-		context = frappe._dict(boot=boot)
+		context = cast("BootContext", frappe._dict(boot=boot))
 		app_hosts.update_website_context(context)
 		self.assertIs(context.boot, boot)
 		self.assertEqual(context.boot.app_data[0]["app_route"], "/crm")
 
 	def test_boot_without_app_lists_is_left_without_them(self) -> None:
 		on_request(LOGIN_HOST, "/desk")
-		context = frappe._dict(boot={"apps_data": {"apps": []}})
+		context = cast("BootContext", frappe._dict(boot={"apps_data": {"apps": list[dict[str, str]]()}}))
 		app_hosts.update_website_context(context)
 		self.assertNotIn("app_data", context.boot)
 		self.assertEqual(context.boot.apps_data, {"apps": []})

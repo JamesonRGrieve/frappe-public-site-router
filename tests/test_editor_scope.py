@@ -20,7 +20,7 @@ TWO_SITES = es.EditorScope(
 		({"Site Editor", "Website Manager"}, False),
 		({"Site Editor", "System Manager"}, False),
 		({"Website Manager"}, False),
-		(set(), False),
+		(set[str](), False),
 	],
 )
 def test_only_a_site_editor_without_a_manager_role_is_scoped(roles: set[str], scoped: bool) -> None:

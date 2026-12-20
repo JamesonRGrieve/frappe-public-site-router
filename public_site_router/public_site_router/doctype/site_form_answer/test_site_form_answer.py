@@ -4,6 +4,7 @@ rows through this app's accept override, against a real test site. The test benc
 on the same table field added to ToDo for the class's run."""
 
 import json
+from typing import TYPE_CHECKING, cast
 from unittest.mock import patch
 
 import frappe
@@ -12,6 +13,9 @@ from frappe.tests.utils import FrappeTestCase
 from public_site_router import site_form_answers, site_forms
 from public_site_router.public_site_router.doctype.public_site.test_public_site import on_host
 from public_site_router.tests import schema
+
+if TYPE_CHECKING:
+	from frappe.model.document import Document
 
 
 class TestSiteFormAnswerSchema(schema.SchemaCase):
@@ -43,22 +47,19 @@ def make_web_form(list_table: bool, login_required: bool = False) -> str:
 				"label": "Form answers",
 			}
 		)
-	return (
-		frappe.get_doc(
-			{
-				"doctype": "Web Form",
-				"title": FORM,
-				"route": "_test-site-form-answers",
-				"doc_type": "ToDo",
-				"published": 1,
-				"login_required": int(login_required),
-				"allow_multiple": 1,
-				"web_form_fields": fields,
-			}
-		)
-		.insert(ignore_permissions=True)
-		.name
-	)
+	web_form = frappe.get_doc(
+		{
+			"doctype": "Web Form",
+			"title": FORM,
+			"route": "_test-site-form-answers",
+			"doc_type": "ToDo",
+			"published": 1,
+			"login_required": int(login_required),
+			"allow_multiple": 1,
+			"web_form_fields": fields,
+		}
+	).insert(ignore_permissions=True)
+	return cast("str", web_form.name)
 
 
 class TestTableField(FrappeTestCase):
@@ -119,24 +120,24 @@ class TestGuestSubmission(FrappeTestCase):
 		frappe.set_user("Administrator")
 		frappe.db.rollback()
 
-	def submit(self, form, data):
+	def submit(self, form: str, data: dict[str, object]) -> Document:
 		frappe.set_user("Guest")
 		return site_forms.accept(form, json.dumps(data))
 
-	def saved_rows(self, name):
+	def saved_rows(self, name: str) -> list[dict[str, object]]:
 		frappe.set_user("Administrator")
-		rows = frappe.get_doc("ToDo", name).get(site_form_answers.TABLE_FIELD)
+		rows = cast("list[Document]", frappe.get_doc("ToDo", name).get(site_form_answers.TABLE_FIELD))
 		return [{k: r.get(k) for k in ("question", "answer", "form", "page")} for r in rows]
 
 	def test_a_guest_submission_keeps_every_row(self) -> None:
 		form = make_web_form(list_table=True)
 		doc = self.submit(form, {"description": "lead", site_form_answers.TABLE_FIELD: ROWS})
-		self.assertEqual(self.saved_rows(doc.name), ROWS)
+		self.assertEqual(self.saved_rows(cast("str", doc.name)), ROWS)
 
 	def test_rows_are_dropped_when_the_form_does_not_list_the_table(self) -> None:
 		form = make_web_form(list_table=False)
 		doc = self.submit(form, {"description": "lead", site_form_answers.TABLE_FIELD: ROWS})
-		self.assertEqual(self.saved_rows(doc.name), [])
+		self.assertEqual(self.saved_rows(cast("str", doc.name)), [])
 
 	def test_a_login_only_form_refuses_a_guest(self) -> None:
 		form = make_web_form(list_table=True, login_required=True)

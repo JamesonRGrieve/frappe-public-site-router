@@ -51,7 +51,10 @@ class Farm:
 	"""The records frappe-farm, work-evidence and the site's files would hold."""
 
 	def __init__(self) -> None:
-		self.animals = [animal("PUP-1", litter="LIT-1"), animal("PUP-2", birth_date="2026-09-01")]
+		self.animals: list[frappe._dict[str, object]] = [
+			animal("PUP-1", litter="LIT-1"),
+			animal("PUP-2", birth_date="2026-09-01"),
+		]
 		self.files: dict[str, list[frappe._dict[str, object]]] = {
 			"PUP-1": [
 				frappe._dict(name="F-1", file_name="pup.jpg"),
@@ -62,7 +65,7 @@ class Farm:
 		self.file: frappe._dict[str, object] | None = frappe._dict(
 			file_name="pup.jpg", file_url="/private/files/pup.jpg", is_private=1
 		)
-		self.genotypes = [
+		self.genotypes: list[frappe._dict[str, object]] = [
 			genotype("Clearance", clearance="OFA Hips", grade="Good", expires_on="2028-01-01"),
 			genotype("Genotype", locus="MDR1", status="Clear"),
 		]
@@ -90,9 +93,11 @@ class Farm:
 
 
 class TestSiteAnimals(FrappeTestCase):
+	"""The animals, genotypes and files a site publishes, against an in-memory Farm."""
+
 	def setUp(self) -> None:
-		self.farm = Farm()
-		self.form_dict = frappe.local.form_dict
+		self.farm: Farm = Farm()
+		self.form_dict: frappe._dict[str, object] = frappe.local.form_dict
 		frappe.local.form_dict = frappe._dict()
 		frappe.local.request = None
 

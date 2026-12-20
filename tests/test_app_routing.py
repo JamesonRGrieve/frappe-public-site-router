@@ -68,15 +68,15 @@ class TestAppRoute:
 		assert app_routing.normalize_app_route(raw) == route
 
 	@pytest.mark.parametrize("route", ["crm", "hr", "lms", "insights", "builder", "my_app", "app-2"])
-	def test_valid(self, route: str | None) -> None:
+	def test_valid(self, route: str) -> None:
 		assert app_routing.valid_app_route(route)
 
 	@pytest.mark.parametrize("route", ["", "crm/leads", "-crm", "CRM", "c rm"])
-	def test_not_one_lowercase_segment(self, route: str | None) -> None:
+	def test_not_one_lowercase_segment(self, route: str) -> None:
 		assert not app_routing.valid_app_route(route)
 
 	@pytest.mark.parametrize("route", sorted(app_routing.RESERVED_ROUTES))
-	def test_frappe_routes_are_reserved(self, route: str | None) -> None:
+	def test_frappe_routes_are_reserved(self, route: str) -> None:
 		assert not app_routing.valid_app_route(route)
 
 	@pytest.mark.parametrize("path", ["/crm", "/crm/", "/crm/leads/CRM-LEAD-1"])

@@ -44,10 +44,14 @@ class Records:
 
 
 class TestSiteTenancies(FrappeTestCase):
-	def setUp(self) -> None:
-		self.records = Records()
+	"""The tenancy page: a tenant's agreements on a site whose company runs rentals."""
 
-	def on_site(self, site: object = SITE, apps: tuple[str, ...] = ("frappe", "rentals"), user: str = TENANT):
+	def setUp(self) -> None:
+		self.records: Records = Records()
+
+	def on_site(
+		self, site: object = SITE, apps: tuple[str, ...] = ("frappe", "rentals"), user: str = TENANT
+	) -> ExitStack:
 		stack = ExitStack()
 		# This app is always installed: frappe.get_attr checks the hook's app against get_installed_apps.
 		apps = (*apps, "public_site_router")

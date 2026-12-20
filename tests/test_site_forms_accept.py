@@ -48,7 +48,11 @@ class SiteFormsModule(Protocol):
 @pytest.fixture
 def site_forms(monkeypatch: pytest.MonkeyPatch) -> SiteFormsModule:
 	frappe = cast("FakeFrappe", types.ModuleType("frappe"))
-	frappe.whitelist = lambda **_kw: lambda fn: fn
+
+	def whitelist(**_kw: object) -> Callable[[Callable[..., object]], Callable[..., object]]:
+		return lambda fn: fn
+
+	frappe.whitelist = whitelist
 	frappe._ = lambda s: s
 	frappe.form_dict = {}
 	frappe.throw = lambda *a, **k: (_ for _ in ()).throw(RuntimeError(a[0] if a else ""))

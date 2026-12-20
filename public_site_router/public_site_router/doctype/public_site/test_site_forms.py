@@ -34,9 +34,11 @@ class Answer:
 
 
 class TestTurnstile(FrappeTestCase):
+	"""Cloudflare Turnstile checks on a protected site's form submissions."""
+
 	def setUp(self) -> None:
 		frappe.set_user("Administrator")
-		self.site = make_site(ZX, "zx", ["zephyrex.test"])
+		self.site: PublicSite = make_site(ZX, "zx", ["zephyrex.test"])
 		frappe.local.request_ip = "203.0.113.5"
 		clear_site_map()
 
@@ -110,6 +112,18 @@ class TestTurnstile(FrappeTestCase):
 		check.assert_not_called()
 
 
+class StandaloneContext(frappe._dict[str, object]):
+	"""The page context fields the standalone-page hook reads and sets."""
+
+	standalone_page: bool
+	template: str
+	head_html: str
+	page_builder_html: str
+	web_include_css: list[str]
+	web_include_js: list[str]
+	web_include_icons: list[str]
+
+
 class TestStandalonePages(FrappeTestCase):
 	def setUp(self) -> None:
 		frappe.set_user("Administrator")
@@ -124,9 +138,13 @@ class TestStandalonePages(FrappeTestCase):
 		frappe.db.rollback()
 		clear_site_map()
 
-	def context(self, **values):
-		base = {"base_template_path": site_chrome.FRAPPE_BASE, "doctype": "Web Page", "head_html": ""}
-		context = frappe._dict(base | values)
+	def context(self, **values: object) -> StandaloneContext:
+		base: dict[str, object] = {
+			"base_template_path": site_chrome.FRAPPE_BASE,
+			"doctype": "Web Page",
+			"head_html": "",
+		}
+		context = cast("StandaloneContext", frappe._dict(base | values))
 		site_chrome.update_website_context(context)
 		return context
 

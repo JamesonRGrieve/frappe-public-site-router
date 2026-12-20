@@ -4,6 +4,7 @@ sitemap, robots.txt, the canonical link and moving ERP-host URLs onto a site's h
 
 import xml.etree.ElementTree as ET
 from datetime import date, datetime
+from typing import cast
 from urllib.parse import urlsplit
 
 import pytest
@@ -120,7 +121,7 @@ class TestDynamicRoutes:
 
 
 class TestSitemap:
-	ROUTES = [
+	ROUTES: list[tuple[str, date | datetime | None]] = [
 		("zephyrex-ca/services", datetime(2026, 10, 3, 18, 45)),
 		("zephyrex-ca/home", datetime(2026, 10, 9, 13, 0)),
 		("zephyrex-ca/about", date(2026, 10, 1)),
@@ -129,7 +130,9 @@ class TestSitemap:
 		("", datetime(2026, 1, 1)),
 	]
 
-	def entries(self, routes=None):
+	def entries(
+		self, routes: list[tuple[str, date | datetime | None]] | None = None
+	) -> list[seo.SitemapEntry]:
 		return seo.sitemap_entries("zephyrex.ca", "zephyrex-ca", "zephyrex-ca/home", routes or self.ROUTES)
 
 	def test_home_first_then_sorted_and_dynamic_or_empty_routes_dropped(self) -> None:
@@ -147,7 +150,11 @@ class TestSitemap:
 		assert by_loc["https://zephyrex.ca/contact"] is None
 
 	def test_a_url_listed_twice_keeps_its_newest_date(self) -> None:
-		routes = [("blog/hub", None), ("blog/hub", datetime(2026, 5, 1)), ("blog/hub", datetime(2026, 4, 1))]
+		routes: list[tuple[str, date | datetime | None]] = [
+			("blog/hub", None),
+			("blog/hub", datetime(2026, 5, 1)),
+			("blog/hub", datetime(2026, 4, 1)),
+		]
 		entries = seo.sitemap_entries("3shub.ca", "3shub-ca", "blog/hub", routes)
 		assert entries == [seo.SitemapEntry("https://3shub.ca/", date(2026, 5, 1))]
 
@@ -157,7 +164,9 @@ class TestSitemap:
 		urls = root.findall("s:url", NS)
 		assert [u.findtext("s:loc", namespaces=NS) for u in urls][0] == "https://zephyrex.ca/"
 		assert urls[0].findtext("s:lastmod", namespaces=NS) == "2026-10-09"
-		contact = next(u for u in urls if u.findtext("s:loc", namespaces=NS).endswith("/contact"))
+		contact = next(
+			u for u in urls if cast("str", u.findtext("s:loc", namespaces=NS)).endswith("/contact")
+		)
 		assert contact.find("s:lastmod", NS) is None
 
 	def test_xml_escapes_locations(self) -> None:
@@ -235,7 +244,7 @@ class TestBing:
 	def test_rejects_anything_but_a_code(self, code: str | None) -> None:
 		assert not seo.valid_bing_code(code)
 		with pytest.raises(ValueError):
-			seo.bing_site_auth_xml(code)
+			seo.bing_site_auth_xml(cast("str", code))
 
 
 class TestCanonicalLink:

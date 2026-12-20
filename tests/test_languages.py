@@ -6,9 +6,9 @@ import unittest
 
 from public_site_router import languages
 
-EN = {"language": "en", "is_default": 1, "url_prefix": None, "domain": None}
-FR = {"language": "fr", "is_default": 0, "url_prefix": "fr", "domain": None}
-DE = {"language": "de", "is_default": 0, "url_prefix": None, "domain": "de.example.com"}
+EN: dict[str, object] = {"language": "en", "is_default": 1, "url_prefix": None, "domain": None}
+FR: dict[str, object] = {"language": "fr", "is_default": 0, "url_prefix": "fr", "domain": None}
+DE: dict[str, object] = {"language": "de", "is_default": 0, "url_prefix": None, "domain": "de.example.com"}
 ROWS = [EN, FR, DE]
 
 

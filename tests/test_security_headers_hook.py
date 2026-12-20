@@ -40,6 +40,14 @@ class RouterModule(Protocol):
 	def security_headers(self, response: Response, request: None) -> None: ...
 
 
+class FakePathResolver(types.ModuleType):
+	resolve_path: Callable[[str], str]
+
+
+class FakeCustomField(types.ModuleType):
+	create_custom_fields: Callable[..., None]
+
+
 class FakeFrappe(types.ModuleType):
 	local: types.SimpleNamespace
 	session: types.SimpleNamespace
@@ -52,10 +60,12 @@ class Loader(Protocol):
 
 
 def info_cookies() -> dict[str, dict[str, object]]:
-	return {
+	cookies: dict[str, dict[str, object]] = {
 		name: {"value": "x", "httponly": False}
 		for name in ("system_user", "full_name", "user_id", "user_lang")
-	} | {"sid": {"value": "s", "httponly": True}}
+	}
+	cookies["sid"] = {"value": "s", "httponly": True}
+	return cookies
 
 
 @pytest.fixture
@@ -64,13 +74,25 @@ def load(monkeypatch: pytest.MonkeyPatch) -> Loader:
 		frappe = cast("FakeFrappe", types.ModuleType("frappe"))
 		frappe.local = types.SimpleNamespace(cookie_manager=types.SimpleNamespace(cookies=info_cookies()))
 		frappe.session = types.SimpleNamespace(user=user)
-		frappe.whitelist = lambda **_kw: lambda fn: fn
+
+		def whitelist(**_kw: object) -> Callable[[Callable[..., object]], Callable[..., object]]:
+			return lambda fn: fn
+
+		def resolve_path(path: str) -> str:
+			return path
+
+		def create_custom_fields(*_args: object, **_kw: object) -> None:
+			return None
+
+		frappe.whitelist = whitelist
 		frappe._ = lambda text: text
-		path_resolver = types.ModuleType("frappe.website.path_resolver")
-		path_resolver.resolve_path = lambda path: path
+		path_resolver = cast("FakePathResolver", types.ModuleType("frappe.website.path_resolver"))
+		path_resolver.resolve_path = resolve_path
 		# The router imports site_languages, which makes its custom fields with Frappe's create_custom_fields.
-		custom_field = types.ModuleType("frappe.custom.doctype.custom_field.custom_field")
-		custom_field.create_custom_fields = lambda *_args, **_kw: None
+		custom_field = cast(
+			"FakeCustomField", types.ModuleType("frappe.custom.doctype.custom_field.custom_field")
+		)
+		custom_field.create_custom_fields = create_custom_fields
 		for name, mod in {
 			"frappe": frappe,
 			"frappe.website": types.ModuleType("frappe.website"),

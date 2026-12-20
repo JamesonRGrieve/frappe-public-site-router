@@ -88,12 +88,12 @@ def log_view(
 			"path": path,
 			"public_site": site.name,
 			"referrer": analytics.clean_referrer(cast("str | None", referrer)),
-			"time_zone": user_tz,
+			"time_zone": cast("str | None", user_tz),
 			"user_agent": frappe.request.headers.get("User-Agent"),
-			"source": source,
+			"source": cast("str | None", source),
 			"medium": (cast("str | None", medium) or "").lower(),
-			"campaign": campaign,
-			"content": content,
+			"campaign": cast("str | None", campaign),
+			"content": cast("str | None", content),
 			"visitor_id": analytics.clean_visitor_id(cast("str | None", visitor_id))
 			if site.get("visitor_ids")
 			else None,

@@ -6,7 +6,9 @@ installed) per-store listing, search, product pages and cart quotations through 
 webshop_store_resolver hook."""
 
 import unittest
-from typing import TYPE_CHECKING, cast
+from collections.abc import Callable
+from importlib import import_module
+from typing import TYPE_CHECKING, Protocol, TypedDict, cast
 from unittest.mock import patch
 
 from werkzeug.test import EnvironBuilder
@@ -29,12 +31,68 @@ from public_site_router.tests import schema
 
 if TYPE_CHECKING:
 	from frappe.database.database import FieldValue
+	from frappe.model.document import Document
+	from public_site_router.core_fields import PsrWebPageView
 	from public_site_router.router import PublicSite
 
 ZX = "_Test Zephyrex Site"
 HUB = "_Test 3S Hub Site"
 ZX_STORE = "_Test Zephyrex Store"
 HUB_STORE = "_Test 3S Hub Store"
+
+if TYPE_CHECKING:
+
+	class BlogPost(Document):
+		"""The blog app's Blog Post, with the fields these tests set."""
+
+		route: str | None
+		blog_category: str | None
+
+	class WebsiteItem(Document):
+		"""The webshop fork's Website Item, with the method these tests call."""
+
+		def get_context(self, context: frappe._dict[str, object]) -> None: ...
+
+
+class ProductListing(TypedDict):
+	"""What the webshop's ``ProductQuery.query`` returns, as far as these tests read it."""
+
+	items: list[dict[str, str]]
+
+
+class ProductRow(Protocol):
+	"""A row of the webshop's ``get_product_data``."""
+
+	item_code: str
+	route: str
+
+
+class ProductQuery(Protocol):
+	"""The webshop's product listing engine (``webshop.webshop.product_data_engine.query``)."""
+
+	def query(self, fields: dict[str, object]) -> ProductListing: ...
+
+
+class SeoContext(frappe._dict[str, object]):
+	"""A page context as the SEO hook reads and writes it."""
+
+	head_html: str
+	_head_html: str
+	metatags: dict[str, str]
+	canonical_url: str
+	favicon: str
+	public_site_canonical_host: str
+	public_site_canonical_path: str
+
+
+def product_query() -> ProductQuery:
+	query = import_module("webshop.webshop.product_data_engine.query")
+	return cast("Callable[[], ProductQuery]", query.ProductQuery)()
+
+
+def product_data(*, search: str, limit: int) -> list[ProductRow]:
+	module = import_module("webshop.templates.pages.product_search")
+	return cast("Callable[..., list[ProductRow]]", module.get_product_data)(search=search, limit=limit)
 
 
 class TestPublicSiteSchema(schema.SchemaCase):
@@ -353,8 +411,8 @@ class TestPublicSiteBlog(FrappeTestCase):
 		frappe.get_doc(
 			{"doctype": "Blogger", "short_name": "_test-blogger", "full_name": "Test Blogger"}
 		).insert()
-		self.hub_category = self.category("_Test Hub Blog")
-		self.zx_category = self.category("_Test ZX Blog")
+		self.hub_category: str = self.category("_Test Hub Blog")
+		self.zx_category: str = self.category("_Test ZX Blog")
 		make_site(ZX, "zx", ["zephyrex.test"], blog_category=self.zx_category)
 		make_site(HUB, "3sh", ["3shub.test"], blog_category=self.hub_category)
 		make_web_page("3sh/clash", "Hub Clash Page")
@@ -417,7 +475,7 @@ class TestPublicSiteBlog(FrappeTestCase):
 		self.assertEqual(self.route_of("hub-guide"), "3sh/hub-guide")
 
 	def test_change_of_site_re_prefixes(self) -> None:
-		doc = frappe.get_doc("Blog Post", {"title": "_Test hub-guide"})
+		doc = cast("BlogPost", frappe.get_doc("Blog Post", {"title": "_Test hub-guide"}))
 		doc.blog_category = self.zx_category
 		doc.save()
 		self.assertEqual(self.route_of("hub-guide"), "zx/hub-guide")
@@ -453,7 +511,7 @@ class TestPublicSiteBlog(FrappeTestCase):
 		self.assertEqual(self.route_of("hub-guide"), "3sh/hub-guide")
 
 	def test_post_without_category_is_untouched(self) -> None:
-		doc = frappe.new_doc("Blog Post")
+		doc = cast("BlogPost", frappe.new_doc("Blog Post"))
 		doc.route = "loose-notes"
 		site_blog.prefix_post_route(doc)
 		self.assertEqual(doc.route, "loose-notes")
@@ -532,8 +590,6 @@ class TestPublicSiteWebshop(FrappeTestCase):
 	"""End-to-end through the frappe-webshop fork's webshop_store_resolver hook."""
 
 	def setUp(self) -> None:
-		from webshop.webshop.doctype.website_item.website_item import make_website_item
-
 		frappe.set_user("Administrator")
 		settings = frappe.get_doc("Webshop Settings")
 		settings.update(
@@ -567,13 +623,17 @@ class TestPublicSiteWebshop(FrappeTestCase):
 		clear_site_map()
 
 		def web_item(item_code: str, store: str) -> str:
+			make_website_item = cast(
+				"Callable[[Document], list[str]]",
+				import_module("webshop.webshop.doctype.website_item.website_item").make_website_item,
+			)
 			frappe.db.delete("Website Item", {"item_code": item_code})
-			name: str = make_website_item(frappe.get_cached_doc("Item", item_code))[0]
+			name = make_website_item(frappe.get_cached_doc("Item", item_code))[0]
 			frappe.db.set_value("Website Item", name, {"webshop_store": store, "published": 1})
 			return name
 
-		self.zx_item = web_item("_Test Item", ZX_STORE)
-		self.hub_item = web_item("_Test Item 2", HUB_STORE)
+		self.zx_item: str = web_item("_Test Item", ZX_STORE)
+		self.hub_item: str = web_item("_Test Item 2", HUB_STORE)
 
 	def tearDown(self) -> None:
 		on_host(None)
@@ -591,29 +651,25 @@ class TestPublicSiteWebshop(FrappeTestCase):
 		self.assertEqual(get_shopping_cart_settings().company, "_Test Company")
 
 	def test_listing_is_store_scoped(self) -> None:
-		from webshop.webshop.product_data_engine.query import ProductQuery
-
 		on_host("zephyrex.test")
-		names = [r["name"] for r in ProductQuery().query(fields={})["items"]]
+		names = [r["name"] for r in product_query().query(fields={})["items"]]
 		self.assertIn(self.zx_item, names)
 		self.assertNotIn(self.hub_item, names)
 
 	def test_search_is_store_scoped(self) -> None:
-		from webshop.templates.pages.product_search import get_product_data
-
 		on_host("3shub.test")
-		codes = [r.item_code for r in get_product_data(search="_Test Item", limit=50)]
+		codes = [r.item_code for r in product_data(search="_Test Item", limit=50)]
 		self.assertIn("_Test Item 2", codes)
 		self.assertNotIn("_Test Item", codes)
 
 	def test_other_stores_product_page_is_404(self) -> None:
 		on_host("3shub.test")
 		with self.assertRaises(frappe.PageDoesNotExistError):
-			frappe.get_doc("Website Item", self.zx_item).get_context(frappe._dict())
+			cast("WebsiteItem", frappe.get_doc("Website Item", self.zx_item)).get_context(frappe._dict())
 
 	def test_product_page_not_cached_in_multi_store(self) -> None:
 		on_host("zephyrex.test")
-		doc = frappe.get_doc("Website Item", self.zx_item)
+		doc = cast("WebsiteItem", frappe.get_doc("Website Item", self.zx_item))
 		# the context Frappe's document renderer starts from: the document's own fields
 		context = frappe._dict(doc.as_dict())
 		doc.get_context(context)
@@ -669,7 +725,7 @@ class TestPublicSiteWebshop(FrappeTestCase):
 		self.assertEqual(get_request_public_route("3sh/etsy-mug"), "3sh/etsy-mug")
 		self.assertEqual(get_request_public_route("zxetsy-mug"), "zxetsy-mug")
 		self.assertEqual(get_request_public_route("plain-item"), "plain-item")
-		self.assertIsNone(get_request_public_route(None))
+		self.assertIsNone(get_request_public_route(cast("str", None)))
 		on_host("erp.example.test")
 		self.assertEqual(get_request_public_route("zx/etsy-mug"), "zx/etsy-mug")
 
@@ -681,14 +737,11 @@ class TestPublicSiteWebshop(FrappeTestCase):
 		self.assertNotIn("zx/etsy-mug", xml)
 
 	def test_store_links_drop_the_hosts_own_prefix(self) -> None:
-		from webshop.templates.pages.product_search import get_product_data
-		from webshop.webshop.product_data_engine.query import ProductQuery
-
 		frappe.db.set_value("Website Item", self.zx_item, "route", "zx/etsy-mug", update_modified=False)
 		on_host("zephyrex.test")
-		listing = {r["name"]: r["route"] for r in ProductQuery().query(fields={})["items"]}
+		listing = {r["name"]: r["route"] for r in product_query().query(fields={})["items"]}
 		self.assertEqual(listing[self.zx_item], "etsy-mug")
-		found = {r.item_code: r.route for r in get_product_data(search="_Test Item", limit=50)}
+		found = {r.item_code: r.route for r in product_data(search="_Test Item", limit=50)}
 		self.assertEqual(found["_Test Item"], "etsy-mug")
 		self.assertEqual(frappe.render_template("{{ public_route('/zx/etsy-mug') }}", {}), "/etsy-mug")
 		on_host("erp.example.test")
@@ -747,9 +800,12 @@ class TestPublicSiteSeo(FrappeTestCase):
 		with self.assertRaises(frappe.PageDoesNotExistError):
 			site_seo.robots_txt()
 
-	def context(self, endpoint: str, **values: object) -> frappe._dict[str, object]:
+	def context(self, endpoint: str, **values: object) -> SeoContext:
 		frappe.local.path = endpoint
-		return frappe._dict({"metatags": frappe._dict(), "head_html": "<meta name=x>"} | values)
+		return cast(
+			"SeoContext",
+			frappe._dict({"metatags": frappe._dict[str, str](), "head_html": "<meta name=x>"} | values),
+		)
 
 	def test_canonical_and_og_url_name_the_clean_url_on_the_canonical_host(self) -> None:
 		on_host("www.zephyrex.test")
@@ -814,16 +870,16 @@ class TestPublicSiteSeo(FrappeTestCase):
 
 	def test_site_builder_pages_get_the_canonical_template(self) -> None:
 		page = frappe._dict(route="zx/about", canonical_url=None)
-		site_seo.set_builder_canonical(page)
+		site_seo.set_builder_canonical(cast("Document", page))
 		self.assertEqual(page.canonical_url, seo.BUILDER_CANONICAL_TEMPLATE)
 		legacy = frappe._dict(route="zx/about", canonical_url="{{ public_site_canonical_url }}")
-		site_seo.set_builder_canonical(legacy)
+		site_seo.set_builder_canonical(cast("Document", legacy))
 		self.assertEqual(legacy.canonical_url, seo.BUILDER_CANONICAL_TEMPLATE)
 		own = frappe._dict(route="zx/about", canonical_url="https://example.test/x")
-		site_seo.set_builder_canonical(own)
+		site_seo.set_builder_canonical(cast("Document", own))
 		self.assertEqual(own.canonical_url, "https://example.test/x")
 		other = frappe._dict(route="landing/x", canonical_url=None)
-		site_seo.set_builder_canonical(other)
+		site_seo.set_builder_canonical(cast("Document", other))
 		self.assertIsNone(other.canonical_url)
 
 	def test_images_on_the_erp_host_move_to_the_site_host(self) -> None:
@@ -912,19 +968,21 @@ class TestPublicSiteChrome(FrappeTestCase):
 
 	def test_site_host_pages_use_the_base_without_navbar(self) -> None:
 		on_host("zephyrex.test")
-		context = frappe._dict(base_template_path=site_chrome.FRAPPE_BASE)
+		context: frappe._dict[str, object] = frappe._dict(base_template_path=site_chrome.FRAPPE_BASE)
 		site_chrome.update_website_context(context)
 		self.assertEqual(context.base_template_path, site_chrome.PUBLIC_SITE_BASE)
 
 	def test_other_hosts_keep_frappes_base(self) -> None:
 		on_host("erp.example.test")
-		context = frappe._dict(base_template_path=site_chrome.FRAPPE_BASE)
+		context: frappe._dict[str, object] = frappe._dict(base_template_path=site_chrome.FRAPPE_BASE)
 		site_chrome.update_website_context(context)
 		self.assertEqual(context.base_template_path, site_chrome.FRAPPE_BASE)
 
 	def test_a_pages_own_base_template_is_kept(self) -> None:
 		on_host("zephyrex.test")
-		context = frappe._dict(base_template_path="some_app/templates/own_base.html")
+		context: frappe._dict[str, object] = frappe._dict(
+			base_template_path="some_app/templates/own_base.html"
+		)
 		site_chrome.update_website_context(context)
 		self.assertEqual(context.base_template_path, "some_app/templates/own_base.html")
 
@@ -954,7 +1012,7 @@ class TestPublicSiteAnalytics(FrappeTestCase):
 	def setUp(self) -> None:
 		frappe.set_user("Administrator")
 		site_analytics.ensure_custom_fields()
-		self.zx = make_site(ZX, "zx", ["zephyrex.test", "www.zephyrex.test"])
+		self.zx: PublicSite = make_site(ZX, "zx", ["zephyrex.test", "www.zephyrex.test"])
 		make_site(HUB, "3sh", ["3shub.test"])
 		make_web_page("zx/home", "ZX Home")
 		clear_site_map()
@@ -972,7 +1030,9 @@ class TestPublicSiteAnalytics(FrappeTestCase):
 
 	def page_head(self, endpoint: str = "zx/home") -> str:
 		frappe.local.path = endpoint
-		context = frappe._dict({"metatags": frappe._dict(), "head_html": ""})
+		context: frappe._dict[str, object] = frappe._dict(
+			{"metatags": frappe._dict[str, str](), "head_html": ""}
+		)
 		site_analytics.update_website_context(context)
 		return cast("str", context.head_html)
 
@@ -1015,7 +1075,9 @@ class TestPublicSiteAnalytics(FrappeTestCase):
 	def beacon(self, host: str, referer: str) -> int:
 		frappe.local.request = Request(
 			EnvironBuilder(
-				base_url=f"https://{host}/", method="POST", headers={"Referer": referer, "User-Agent": "test"}
+				base_url=f"https://{host}/",
+				method="POST",
+				headers=[("Referer", referer), ("User-Agent", "test")],
 			).get_environ()
 		)
 		# log_view is rate limited by client IP, which Frappe sets per request; a test sets its own rather than
@@ -1035,7 +1097,7 @@ class TestPublicSiteAnalytics(FrappeTestCase):
 		self.assertEqual(
 			self.beacon("www.zephyrex.test", "https://www.zephyrex.test/about?utm_source=news"), 1
 		)
-		view = frappe.get_last_doc("Web Page View")
+		view: PsrWebPageView = cast("PsrWebPageView", frappe.get_last_doc("Web Page View"))
 		self.assertEqual((view.path, view.public_site), ("about", ZX))
 		self.assertEqual(view.referrer, "https://search.test/")
 		self.assertEqual((view.time_zone, view.source), ("America/Edmonton", "news"))
@@ -1069,7 +1131,7 @@ class TestFormProtectionOnNotFound(FrappeTestCase):
 
 	def setUp(self) -> None:
 		frappe.set_user("Administrator")
-		self.site = make_site(ZX, "zx", ["zephyrex.test"])
+		self.site: PublicSite = make_site(ZX, "zx", ["zephyrex.test"])
 		self.site.turnstile_site_key = self.KEY
 		self.site.save()
 		clear_site_map()
@@ -1080,7 +1142,9 @@ class TestFormProtectionOnNotFound(FrappeTestCase):
 		on_host("zephyrex.test")
 		frappe.local.path = endpoint
 		frappe.local.flags.public_site_endpoint = endpoint
-		context = frappe._dict({"head_html": "", "metatags": frappe._dict()})
+		context: frappe._dict[str, object] = frappe._dict(
+			{"head_html": "", "metatags": frappe._dict[str, str]()}
+		)
 		if status:
 			context.http_status_code = status
 		site_forms.update_website_context(context)
@@ -1096,6 +1160,8 @@ class TestFormProtectionOnNotFound(FrappeTestCase):
 		from public_site_router import site_forms
 
 		on_host("erp.example.test")
-		context = frappe._dict({"head_html": "", "metatags": frappe._dict()})
+		context: frappe._dict[str, object] = frappe._dict(
+			{"head_html": "", "metatags": frappe._dict[str, str]()}
+		)
 		site_forms.update_website_context(context)
-		self.assertNotIn("turnstile", context.head_html)
+		self.assertNotIn("turnstile", cast("str", context.head_html))

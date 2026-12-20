@@ -164,7 +164,9 @@ def sitemap_entries(
 			continue
 		loc = page_url(host, clean_path(route, route_prefix, home_endpoint))
 		day = _day(modified)
-		if loc not in newest or (day is not None and (newest[loc] is None or day > cast("date", newest[loc]))):
+		if loc not in newest or (
+			day is not None and (newest[loc] is None or day > cast("date", newest[loc]))
+		):
 			newest[loc] = day
 	home = page_url(host, "")
 	return sorted(

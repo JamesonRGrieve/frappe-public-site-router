@@ -2,6 +2,7 @@
 """A site's llms.txt and BingSiteAuth.xml, the sitemap's store and hook sources, and the after-migrate canonical
 backfill on Builder Pages, against a real test site."""
 
+from collections.abc import Callable
 from typing import TYPE_CHECKING, cast
 from unittest.mock import patch
 
@@ -17,8 +18,8 @@ if TYPE_CHECKING:
 
 ZX = "_Test Zephyrex Site"
 HOOK = "public_site_router.public_site_router.doctype.public_site.test_site_seo_files.hooked_routes"
-REAL_GET_HOOKS = frappe.get_hooks
-REAL_GET_META = frappe.get_meta
+REAL_GET_HOOKS: Callable[..., object] = frappe.get_hooks
+REAL_GET_META: Callable[..., object] = frappe.get_meta
 
 
 def hooked_routes(site: PublicSite) -> list[tuple[str, None]]:
@@ -40,9 +41,11 @@ def website_item_without_store_field(doctype: str, *args: object, **kwargs: obje
 
 
 class TestSiteSeoFiles(FrappeTestCase):
+	"""A site's llms.txt, Bing auth file, canonical link and sitemap sources."""
+
 	def setUp(self) -> None:
 		frappe.set_user("Administrator")
-		self.site = make_site(ZX, "zx", ["zephyrex.test"])
+		self.site: PublicSite = make_site(ZX, "zx", ["zephyrex.test"])
 		clear_site_map()
 		on_host("zephyrex.test")
 
@@ -75,9 +78,11 @@ class TestSiteSeoFiles(FrappeTestCase):
 
 	def test_a_page_without_meta_tags_still_gets_its_canonical_link(self) -> None:
 		frappe.local.path = "zx/about"
-		context = frappe._dict(head_html="")
+		context: frappe._dict[str, object] = frappe._dict(head_html="")
 		site_seo.update_website_context(context)
-		self.assertIn('<link rel="canonical" href="https://zephyrex.test/about">', context.head_html)
+		self.assertIn(
+			'<link rel="canonical" href="https://zephyrex.test/about">', cast("str", context.head_html)
+		)
 		self.assertNotIn("metatags", context)
 
 	def test_a_doctype_that_is_not_installed_publishes_nothing(self) -> None:
@@ -101,13 +106,15 @@ class TestSiteSeoFiles(FrappeTestCase):
 
 
 class TestBuilderCanonicalBackfill(FrappeTestCase):
+	"""The after-migrate canonical backfill on Builder Pages."""
+
 	def setUp(self) -> None:
 		frappe.set_user("Administrator")
 		make_site(ZX, "zx", ["zephyrex.test"])
 		clear_site_map()
 		frappe.db.delete("Builder Page", {"route": ["in", ["zx/backfill", "landing/backfill"]]})
-		self.site_page = self.page("zx/backfill")
-		self.other_page = self.page("landing/backfill")
+		self.site_page: str = self.page("zx/backfill")
+		self.other_page: str = self.page("landing/backfill")
 
 	def tearDown(self) -> None:
 		frappe.db.rollback()

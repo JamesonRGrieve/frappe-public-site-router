@@ -6,11 +6,21 @@ import importlib
 import sys
 import types
 from collections.abc import Callable
-from typing import Protocol, cast
+from typing import Protocol, TypedDict, cast
 
 import pytest
 
 from public_site_router import conversions
+
+
+class LeadEventParams(TypedDict):
+	form_id: str
+	form_name: str
+
+
+class LeadEvent(TypedDict):
+	e: str
+	p: LeadEventParams
 
 
 class Site(dict[str, object]):
@@ -62,9 +72,16 @@ def env(monkeypatch: pytest.MonkeyPatch) -> Env:
 	frappe = cast("FakeFrappe", types.ModuleType("frappe"))
 	frappe.local = types.SimpleNamespace(request=request, cookie_manager=state.cookies)
 	frappe.form_dict = {"web_form": "contact-zephyrex-ca"}
-	frappe.db = types.SimpleNamespace(get_value=lambda *_a: "Contact")
+
+	def get_value(*_args: object) -> str:
+		return "Contact"
+
+	def log_error(**kw: object) -> None:
+		state.logged.append(kw)
+
+	frappe.db = types.SimpleNamespace(get_value=get_value)
 	state.logged = []
-	frappe.log_error = lambda **kw: state.logged.append(kw)
+	frappe.log_error = log_error
 	router = cast("FakeRouter", types.ModuleType("public_site_router.router"))
 	router.get_request_site = lambda: state.site
 	monkeypatch.setitem(sys.modules, "frappe", frappe)
@@ -92,7 +109,7 @@ def test_leads_still_waiting_are_kept(env: Env) -> None:
 		None, conversions.lead_event("first")
 	)
 	env.module.lead_after_insert(lead())
-	forms = [e["p"]["form_id"] for e in conversions.decode(env.cookies.set[0][1])]
+	forms = [cast("LeadEvent", e)["p"]["form_id"] for e in conversions.decode(env.cookies.set[0][1])]
 	assert forms == ["first", "contact-zephyrex-ca"]
 
 
@@ -116,7 +133,7 @@ def test_nothing_otherwise(env: Env, case: str) -> None:
 		env.site = None
 		cast("FakeRouter", sys.modules["public_site_router.router"]).get_request_site = lambda: None
 	elif case == "no_ga4":
-		env.site["ga4_measurement_id"] = ""
+		cast("Site", env.site)["ga4_measurement_id"] = ""
 	env.module.lead_after_insert(doc)
 	assert env.cookies.set == []
 

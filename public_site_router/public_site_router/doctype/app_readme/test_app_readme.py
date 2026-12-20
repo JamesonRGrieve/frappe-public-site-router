@@ -81,7 +81,7 @@ def on_post(body: bytes, headers: dict[str, str]) -> None:
 		path="/api/method/public_site_router.app_readmes.forgejo_push",
 		method="POST",
 		data=body,
-		headers={"Content-Type": "application/json", **headers},
+		headers=[("Content-Type", "application/json"), *headers.items()],
 	).get_environ()
 	frappe.local.request = Request(environ)
 	frappe.local.request_ip = "127.0.0.1"
@@ -129,7 +129,7 @@ class TestAppReadme(FrappeTestCase):
 			self.assertEqual(app_readmes.refresh(APP), "updated")
 		self.assertEqual(get.call_args.args[0], REPO + "/raw/branch/main/README.md")
 		self.assertNotIn("If-None-Match", get.call_args.kwargs["headers"])
-		html = stored("html")
+		html = cast("str", stored("html"))
 		self.assertNotIn("<script", html)
 		self.assertNotIn("<h1", html)
 		self.assertIn(f'href="{REPO}/src/branch/main/docs/things.md"', html)
@@ -162,8 +162,8 @@ class TestAppReadme(FrappeTestCase):
 			requests.ConnectionError("refused"),
 		]
 		for failure in failures:
-			kwargs = {"side_effect": failure} if isinstance(failure, Exception) else {"return_value": failure}
-			with patch.object(requests, "get", **kwargs):
+			side_effect = failure if isinstance(failure, Exception) else None
+			with patch.object(requests, "get", side_effect=side_effect, return_value=failure):
 				self.assertEqual(app_readmes.refresh(APP), "failed")
 			self.assertEqual(stored("html"), good)
 			self.assertTrue(stored("last_error"))
@@ -289,10 +289,10 @@ class TestAppReadme(FrappeTestCase):
 		with patch.object(requests, "get", return_value=FakeResponse(200, README, '"e1"')):
 			app_readmes.refresh(APP)
 		self.render_page(APP)
-		context = frappe._dict(metatags={"title": "App", "description": "App"})
+		context: frappe._dict[str, object] = frappe._dict(metatags={"title": "App", "description": "App"})
 		app_readmes.update_website_context(context)
 		self.assertEqual(context.title, "Test App")
-		self.assertEqual(context.metatags["description"], "Does things.")
+		self.assertEqual(cast("dict[str, str]", context.metatags)["description"], "Does things.")
 
 	def test_unknown_disabled_or_unfetched_app_is_a_404(self) -> None:
 		make_readme()
@@ -311,6 +311,6 @@ class TestAppReadme(FrappeTestCase):
 
 	def test_other_pages_untouched(self) -> None:
 		frappe.local.app_readme = None
-		context = frappe._dict(title="Home", metatags={"title": "Home"})
+		context: frappe._dict[str, object] = frappe._dict(title="Home", metatags={"title": "Home"})
 		app_readmes.update_website_context(context)
 		self.assertEqual(context.title, "Home")

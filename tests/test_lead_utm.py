@@ -165,13 +165,26 @@ SiteFormsEnv = tuple[SiteFormsModule, FakeFrappe, set[str]]
 def site_forms(monkeypatch: pytest.MonkeyPatch) -> SiteFormsEnv:
 	"""site_forms with a stub frappe: a request on a Public Site's host with a Referer, and CRM Lead's meta."""
 	frappe = cast("FakeFrappe", types.ModuleType("frappe"))
-	frappe.whitelist = lambda **_kw: lambda fn: fn
+
+	def whitelist(**_kw: object) -> Callable[[Callable[..., object]], Callable[..., object]]:
+		return lambda fn: fn
+
+	def flag(k: str, d: object = None) -> object:
+		return getattr(frappe.flags, k, d)
+
+	def get_meta(_doctype: str) -> types.SimpleNamespace:
+		return types.SimpleNamespace(has_field=has_field)
+
+	def has_field(f: str) -> bool:
+		return f in fields
+
+	fields: set[str] = set()
+	frappe.whitelist = whitelist
 	frappe._ = lambda s: s
 	frappe.form_dict = {}
-	frappe.flags = types.SimpleNamespace(get=lambda k, d=None: getattr(frappe.flags, k, d))
+	frappe.flags = types.SimpleNamespace(get=flag)
 	frappe.request = types.SimpleNamespace(headers={})
-	fields: set[str] = set()
-	frappe.get_meta = lambda _doctype: types.SimpleNamespace(has_field=lambda f: f in fields)
+	frappe.get_meta = get_meta
 	web_form = cast("FakeWebForm", types.ModuleType("frappe.website.doctype.web_form.web_form"))
 	web_form.accept = lambda web_form, data: "accepted"
 	modules = {
@@ -192,7 +205,11 @@ def site_forms(monkeypatch: pytest.MonkeyPatch) -> SiteFormsEnv:
 		monkeypatch.setitem(sys.modules, name, mod)
 	monkeypatch.delitem(sys.modules, "public_site_router.site_forms", raising=False)
 	module = cast("SiteFormsModule", importlib.import_module("public_site_router.site_forms"))
-	monkeypatch.setattr(module, "check_submission", lambda _site, _form: None)
+
+	def check_submission(_site: object, _form: object) -> None:
+		return None
+
+	monkeypatch.setattr(module, "check_submission", check_submission)
 	return module, frappe, fields
 
 

@@ -12,8 +12,11 @@ HOOKS = pathlib.Path(__file__).resolve().parents[1] / "public_site_router" / "ho
 def _apps_screen():
 	tree = ast.parse(HOOKS.read_text())
 	for node in tree.body:
-		if isinstance(node, ast.Assign) and any(
-			getattr(t, "id", "") == "add_to_apps_screen" for t in node.targets
+		targets = node.targets if isinstance(node, ast.Assign) else [getattr(node, "target", None)]
+		if (
+			isinstance(node, (ast.Assign, ast.AnnAssign))
+			and node.value
+			and any(getattr(t, "id", "") == "add_to_apps_screen" for t in targets)
 		):
 			return ast.literal_eval(node.value)
 	raise AssertionError("hooks.py declares no add_to_apps_screen")

@@ -5,6 +5,8 @@
 Form submission creates a CRM Lead on a host of that site, and the site has a GA4 measurement ID, the response sets
 the ``conversions.PENDING_COOKIE`` cookie, which the Google tag's script reports as ``generate_lead`` once."""
 
+from __future__ import annotations
+
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, cast
 

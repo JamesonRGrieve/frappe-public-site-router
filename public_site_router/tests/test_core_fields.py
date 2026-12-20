@@ -71,26 +71,29 @@ def declared() -> Declared:
 	return found
 
 
+def assignments(tree: ast.Module) -> dict[str, ast.expr]:
+	"""Each module-level name and the value assigned to it, annotated or not."""
+	found: dict[str, ast.expr] = {}
+	for node in tree.body:
+		if isinstance(node, ast.Assign):
+			found.update({target.id: node.value for target in node.targets if isinstance(target, ast.Name)})
+		elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and node.value:
+			found[node.target.id] = node.value
+	return found
+
+
 def hook_fields() -> dict[str, list[dict[str, object]]]:
 	"""Doctype → field dicts, from each hook module's literal assignment (read, not imported: they import frappe)."""
 	fields: dict[str, list[dict[str, object]]] = {}
 	for module, name in HOOK_FIELDS.items():
-		tree = ast.parse((APP / module).read_text())
-		(value,) = (
-			node.value
-			for node in tree.body
-			if isinstance(node, ast.Assign)
-			and any(isinstance(target, ast.Name) and target.id == name for target in node.targets)
-		)
+		assigned = assignments(ast.parse((APP / module).read_text()))
 		# Names inside the literal (TABLE_FIELD, ANSWER_DOCTYPE) are resolved from the module's own constants.
 		constants = {
-			target.id: ast.literal_eval(node.value)
-			for node in tree.body
-			if isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant)
-			for target in node.targets
-			if isinstance(target, ast.Name)
+			constant: ast.literal_eval(value)
+			for constant, value in assigned.items()
+			if isinstance(value, ast.Constant)
 		}
-		source = ast.unparse(value)
+		source = ast.unparse(assigned[name])
 		for constant, text in constants.items():
 			source = re.sub(rf"\b{constant}\b", repr(text), source)
 		# Two modules may add to one doctype (CRM Lead: form answers and the animal), so their lists are joined.

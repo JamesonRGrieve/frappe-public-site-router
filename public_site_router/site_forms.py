@@ -6,6 +6,8 @@
 Public Site has a Turnstile secret key, a submission is accepted only with a token Cloudflare verifies for one of
 that site's hosts. Everywhere else it is Frappe's own ``accept``, unchanged."""
 
+from __future__ import annotations
+
 from collections.abc import Mapping, MutableMapping
 from typing import TYPE_CHECKING, cast
 

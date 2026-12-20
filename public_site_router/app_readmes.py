@@ -11,6 +11,8 @@ The page is one Builder Page with a dynamic route (e.g. ``…/frappe-apps/:app``
 the Jinja method ``app_readme()``, which reads the route's ``app``; an unknown or disabled app, or one never fetched,
 is a 404, so a missing README never shows an error page and an unknown name never triggers a fetch."""
 
+from __future__ import annotations
+
 import json
 from typing import TYPE_CHECKING, Protocol, cast
 

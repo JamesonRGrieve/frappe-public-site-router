@@ -2,7 +2,7 @@
 [project]
 name = "public_site_router"
 authors = [
-    { name = "Zephyrex Technologies Limited", email = "jameson@zephyrex.ca" }
+    { name = "Zephyrex Technologies Limited", email = "info@zephyrex.ca" }
 ]
 description = "Isolate several businesses' public websites and webshop stores on one Frappe site, by host"
 requires-python = ">=3.14,<3.15"

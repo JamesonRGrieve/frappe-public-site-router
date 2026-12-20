@@ -5,7 +5,7 @@ app_name = "public_site_router"
 app_title = "Public Site Router"
 app_publisher = "Zephyrex Technologies Limited"
 app_description = "Isolate several businesses' public websites and webshop stores on one Frappe site, by host"
-app_email = "jameson@zephyrex.ca"
+app_email = "info@zephyrex.ca"
 app_license = "AGPL-3.0-or-later"
 app_version = _version
 

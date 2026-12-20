@@ -53,7 +53,7 @@ SITE=psr.test
 DEPS=(
 	"blog https://github.com/frappe/blog a88363cb5624f8534c1d5c7a543ab329dfa25d80"
 	"builder https://github.com/frappe/builder 37e958bc4f801d06d0438c21b97b42c45c4eaa51"
-	"webshop https://git.zephyrex.dev/Zephyrex/frappe-webshop.git 7db867f9ba8f94b641e6f5e2597059015f0247bf"
+	"webshop https://git.zephyrex.dev/Zephyrex/frappe-webshop.git acb87205cea56e6ef3f922a3a49780a29e1c613e"
 )
 # The runtime requirements the app and its DEPS declare (pyproject dependencies), which their --no-deps installs
 # leave out: one exact pin per entry at the version prod's env runs, `name==x.y.z`. Frappe CRM needs twilio==8.5.0.

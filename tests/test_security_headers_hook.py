@@ -7,19 +7,21 @@ a site host: dropped for a guest, HttpOnly for a signed-in user on a Standalone 
 import importlib
 import sys
 import types
+from collections.abc import Callable, Mapping
+from typing import Protocol, cast
 
 import pytest
 
 
-class Headers(dict):
-	def keys(self):
+class Headers(dict[str, str]):
+	def keys(self) -> list[str]:
 		return list(super().keys())
 
-	def update(self, other) -> None:
+	def update(self, other: Mapping[str, str]) -> None:
 		for k, v in other.items():
 			self[k] = v
 
-	def setdefault(self, k, v) -> None:
+	def setdefault(self, k: str, v: str) -> None:
 		if k not in self:
 			self[k] = v
 
@@ -29,12 +31,27 @@ class Response:
 		self.headers = Headers()
 
 
-class Site(dict):
-	def get(self, key, default=None):
+class Site(dict[str, object]):
+	def get(self, key: str, default: object = None) -> object:
 		return super().get(key, default)
 
 
-def info_cookies():
+class RouterModule(Protocol):
+	def security_headers(self, response: Response, request: None) -> None: ...
+
+
+class FakeFrappe(types.ModuleType):
+	local: types.SimpleNamespace
+	session: types.SimpleNamespace
+	whitelist: Callable[..., Callable[[Callable[..., object]], Callable[..., object]]]
+	_: Callable[[str], str]
+
+
+class Loader(Protocol):
+	def __call__(self, site: Site | None, user: str = "Guest") -> tuple[RouterModule, FakeFrappe]: ...
+
+
+def info_cookies() -> dict[str, dict[str, object]]:
 	return {
 		name: {"value": "x", "httponly": False}
 		for name in ("system_user", "full_name", "user_id", "user_lang")
@@ -42,9 +59,9 @@ def info_cookies():
 
 
 @pytest.fixture
-def load(monkeypatch):
-	def _load(site, user="Guest"):
-		frappe = types.ModuleType("frappe")
+def load(monkeypatch: pytest.MonkeyPatch) -> Loader:
+	def _load(site: Site | None, user: str = "Guest") -> tuple[RouterModule, FakeFrappe]:
+		frappe = cast("FakeFrappe", types.ModuleType("frappe"))
 		frappe.local = types.SimpleNamespace(cookie_manager=types.SimpleNamespace(cookies=info_cookies()))
 		frappe.session = types.SimpleNamespace(user=user)
 		frappe.whitelist = lambda **_kw: lambda fn: fn
@@ -66,14 +83,14 @@ def load(monkeypatch):
 			monkeypatch.setitem(sys.modules, name, mod)
 		for module in ("public_site_router.router", "public_site_router.site_languages"):
 			monkeypatch.delitem(sys.modules, module, raising=False)
-		router = importlib.import_module("public_site_router.router")
+		router = cast("RouterModule", importlib.import_module("public_site_router.router"))
 		monkeypatch.setattr(router, "get_request_site", lambda: site)
 		return router, frappe
 
 	return _load
 
 
-def test_off_site_host_untouched(load) -> None:
+def test_off_site_host_untouched(load: Loader) -> None:
 	router, frappe = load(None)
 	response = Response()
 	router.security_headers(response, None)
@@ -81,20 +98,20 @@ def test_off_site_host_untouched(load) -> None:
 	assert "full_name" in frappe.local.cookie_manager.cookies
 
 
-def test_guest_info_cookies_dropped_sid_kept(load) -> None:
+def test_guest_info_cookies_dropped_sid_kept(load: Loader) -> None:
 	router, frappe = load(Site(security_headers=1))
 	router.security_headers(Response(), None)
 	assert set(frappe.local.cookie_manager.cookies) == {"sid"}
 
 
-def test_signed_in_on_standalone_site_made_httponly(load) -> None:
+def test_signed_in_on_standalone_site_made_httponly(load: Loader) -> None:
 	router, frappe = load(Site(security_headers=1, standalone_pages=1), user="editor@example.com")
 	router.security_headers(Response(), None)
 	cookies = frappe.local.cookie_manager.cookies
 	assert all(cookies[n]["httponly"] for n in ("system_user", "full_name", "user_id", "user_lang"))
 
 
-def test_report_only_csp_and_headers(load) -> None:
+def test_report_only_csp_and_headers(load: Loader) -> None:
 	router, _ = load(
 		Site(security_headers=1, csp_mode="Report only", turnstile_site_key="0x4AAAAAAAB1cDeFgHiJkLmN")
 	)
@@ -106,14 +123,14 @@ def test_report_only_csp_and_headers(load) -> None:
 	assert "Content-Security-Policy" not in response.headers
 
 
-def test_enforce(load) -> None:
+def test_enforce(load: Loader) -> None:
 	router, _ = load(Site(security_headers=1, csp_mode="Enforce"))
 	response = Response()
 	router.security_headers(response, None)
 	assert "object-src 'none'" in response.headers["Content-Security-Policy"]
 
 
-def test_enforced_frame_ancestors_replaces_x_frame_options(load) -> None:
+def test_enforced_frame_ancestors_replaces_x_frame_options(load: Loader) -> None:
 	router, _ = load(
 		Site(security_headers=1, csp_mode="Enforce", csp_sources="frame-ancestors https://kiosk.example.test")
 	)
@@ -125,14 +142,14 @@ def test_enforced_frame_ancestors_replaces_x_frame_options(load) -> None:
 	assert "https://kiosk.example.test" in ancestors.split()
 
 
-def test_signed_in_on_a_site_with_frappes_scripts_keeps_its_cookies_readable(load) -> None:
+def test_signed_in_on_a_site_with_frappes_scripts_keeps_its_cookies_readable(load: Loader) -> None:
 	router, frappe = load(Site(security_headers=1), user="editor@example.com")
 	router.security_headers(Response(), None)
 	cookies = frappe.local.cookie_manager.cookies
 	assert not any(cookies[n]["httponly"] for n in ("system_user", "full_name", "user_id", "user_lang"))
 
 
-def test_a_response_without_a_cookie_manager_still_gets_its_headers(load) -> None:
+def test_a_response_without_a_cookie_manager_still_gets_its_headers(load: Loader) -> None:
 	router, frappe = load(Site(security_headers=1))
 	frappe.local.cookie_manager = None
 	response = Response()
@@ -140,7 +157,7 @@ def test_a_response_without_a_cookie_manager_still_gets_its_headers(load) -> Non
 	assert "X-Frame-Options" in response.headers
 
 
-def test_security_headers_off_does_nothing(load) -> None:
+def test_security_headers_off_does_nothing(load: Loader) -> None:
 	router, frappe = load(Site(security_headers=0, csp_mode="Enforce"))
 	response = Response()
 	router.security_headers(response, None)

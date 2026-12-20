@@ -5,11 +5,17 @@ script; can't reach another site's documents through Builder's own methods; and 
 
 import json
 import unittest
+from typing import TYPE_CHECKING, cast
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
 from public_site_router import site_editor_companies, site_editors
 from public_site_router.tests import schema
+
+if TYPE_CHECKING:
+	from frappe.core.doctype.user.user import User
+	from frappe.model.document import Document
+	from public_site_router.public_site_router.doctype.public_site.public_site import PublicSite
 
 
 class TestPublicSiteEditorSchema(schema.SchemaCase):
@@ -25,21 +31,21 @@ BLOCKS = json.dumps([{"blockId": "root", "element": "div", "children": [], "inne
 HAS_BUILDER = "builder" in frappe.get_installed_apps()
 
 
-def make_user(email, roles):
+def make_user(email: str, roles: list[str]) -> User:
 	if not frappe.db.exists("User", email):
 		frappe.get_doc(
 			{"doctype": "User", "email": email, "first_name": email.split("@")[0], "send_welcome_email": 0}
 		).insert()
-	user = frappe.get_doc("User", email)
+	user = cast("User", frappe.get_doc("User", email))
 	user.set("roles", [])
 	user.add_roles(*roles)
 	return user
 
 
-def make_site(name, prefix, domain, editors):
+def make_site(name: str, prefix: str, domain: str, editors: list[str]) -> PublicSite:
 	if frappe.db.exists("Public Site", name):
 		frappe.delete_doc("Public Site", name, force=True)
-	return frappe.get_doc(
+	site = frappe.get_doc(
 		{
 			"doctype": "Public Site",
 			"site_name": name,
@@ -50,9 +56,10 @@ def make_site(name, prefix, domain, editors):
 			"editors": [{"user": u} for u in editors],
 		}
 	).insert()
+	return cast("PublicSite", site)
 
 
-def make_page(route, owner="Administrator", **fields):
+def make_page(route: str, owner: str = "Administrator", **fields: object) -> Document:
 	frappe.set_user(owner)
 	page = frappe.get_doc(
 		{
@@ -68,7 +75,7 @@ def make_page(route, owner="Administrator", **fields):
 	return page
 
 
-def make_component(component_id, **fields):
+def make_component(component_id: str, **fields: object) -> Document:
 	if frappe.db.exists("Builder Component", component_id):
 		frappe.delete_doc("Builder Component", component_id, force=True)
 	return frappe.get_doc(
@@ -82,7 +89,7 @@ def make_component(component_id, **fields):
 	).insert()
 
 
-def make_pattern(name):
+def make_pattern(name: str) -> Document:
 	frappe.db.delete("Block Template", {"name": name})
 	return frappe.get_doc(
 		{
@@ -95,7 +102,7 @@ def make_pattern(name):
 	).insert()
 
 
-def make_script(name):
+def make_script(name: str) -> Document:
 	frappe.db.delete("Builder Client Script", {"name": name})
 	return frappe.get_doc(
 		{
@@ -107,7 +114,7 @@ def make_script(name):
 	).insert()
 
 
-def as_user(user) -> None:
+def as_user(user: str) -> None:
 	frappe.set_user(user)
 	site_editors.clear_scope_cache()
 
@@ -146,7 +153,7 @@ class TestSiteEditors(FrappeTestCase):
 		self.assertTrue(frappe.has_permission("Builder Page", "read", self.own.name))
 		self.assertFalse(frappe.has_permission("Builder Page", "read", self.other.name))
 		with self.assertRaises(frappe.PermissionError):
-			frappe.get_doc("Builder Page", self.other.name).check_permission("read")
+			frappe.get_doc("Builder Page", cast("str", self.other.name)).check_permission("read")
 
 	def test_website_manager_sees_every_site(self) -> None:
 		as_user(MANAGER)
@@ -165,7 +172,7 @@ class TestSiteEditors(FrappeTestCase):
 
 	def test_editor_saves_own_page(self) -> None:
 		as_user(EDITOR)
-		page = frappe.get_doc("Builder Page", self.own.name)
+		page = frappe.get_doc("Builder Page", cast("str", self.own.name))
 		page.page_title = "New title"
 		page.save()
 		self.assertEqual(frappe.db.get_value("Builder Page", self.own.name, "page_title"), "New title")
@@ -178,7 +185,7 @@ class TestSiteEditors(FrappeTestCase):
 
 	def test_editor_cannot_move_own_page_to_another_site(self) -> None:
 		as_user(EDITOR)
-		page = frappe.get_doc("Builder Page", self.own.name)
+		page = frappe.get_doc("Builder Page", cast("str", self.own.name))
 		page.route = "other-test/stolen"
 		with self.assertRaises(frappe.PermissionError):
 			page.save()
@@ -197,7 +204,7 @@ class TestSiteEditors(FrappeTestCase):
 		self.assertFalse(frappe.has_permission("Builder Page", "read", draft.name))
 		as_user(EDITOR)
 		self.assertTrue(frappe.has_permission("Builder Page", "write", draft.name))
-		draft = frappe.get_doc("Builder Page", draft.name)
+		draft = frappe.get_doc("Builder Page", cast("str", draft.name))
 		draft.route = "own-test/new"
 		draft.save()
 
@@ -212,11 +219,11 @@ class TestSiteEditors(FrappeTestCase):
 
 	def test_editor_cannot_add_jinja(self) -> None:
 		as_user(EDITOR)
-		page = frappe.get_doc("Builder Page", self.own.name)
+		page = frappe.get_doc("Builder Page", cast("str", self.own.name))
 		page.blocks = BLOCKS.replace("Hello", "{{ frappe.db.sql('select name from tabUser') }}")
 		with self.assertRaises(frappe.PermissionError):
 			page.save()
-		page = frappe.get_doc("Builder Page", self.own.name)
+		page = frappe.get_doc("Builder Page", cast("str", self.own.name))
 		page.head_html = "{% set x = 1 %}"
 		with self.assertRaises(frappe.PermissionError):
 			page.save()
@@ -224,20 +231,20 @@ class TestSiteEditors(FrappeTestCase):
 	def test_existing_jinja_may_stay(self) -> None:
 		self.own.db_set("body_html", "<p>{{ title }}</p>")
 		as_user(EDITOR)
-		page = frappe.get_doc("Builder Page", self.own.name)
+		page = frappe.get_doc("Builder Page", cast("str", self.own.name))
 		page.body_html = "<div>{{ title }}</div>"
 		page.save()
 
 	def test_editor_cannot_change_page_data_script(self) -> None:
 		as_user(EDITOR)
-		page = frappe.get_doc("Builder Page", self.own.name)
+		page = frappe.get_doc("Builder Page", cast("str", self.own.name))
 		page.page_data_script = "data.users = frappe.get_all('User')"
 		with self.assertRaises(frappe.PermissionError):
 			page.save()
 
 	def test_website_manager_may_add_jinja_and_scripts(self) -> None:
 		as_user(MANAGER)
-		page = frappe.get_doc("Builder Page", self.own.name)
+		page = frappe.get_doc("Builder Page", cast("str", self.own.name))
 		page.body_html = "<p>{{ title }}</p>"
 		page.page_data_script = "data.x = 1"
 		page.save()
@@ -280,7 +287,7 @@ class TestSiteEditors(FrappeTestCase):
 	def test_client_scripts_follow_the_pages_using_them(self) -> None:
 		for name, page in (("_test-own-script", self.own), ("_test-other-script", self.other)):
 			make_script(name)
-			doc = frappe.get_doc("Builder Page", page.name)
+			doc = frappe.get_doc("Builder Page", cast("str", page.name))
 			doc.append("client_scripts", {"builder_script": name})
 			doc.save()
 		as_user(EDITOR)
@@ -319,8 +326,8 @@ class TestSiteEditors(FrappeTestCase):
 	def test_duplicate_page_checks_the_source(self) -> None:
 		as_user(EDITOR)
 		with self.assertRaises(frappe.PermissionError):
-			site_editors.duplicate_page(self.other.name)
-		copy = site_editors.duplicate_page(self.own.name)
+			site_editors.duplicate_page(cast("str", self.other.name))
+		copy = site_editors.duplicate_page(cast("str", self.own.name))
 		# Builder gives the copy its default draft route, pages/<hash>
 		self.assertTrue(copy.route.startswith("pages/"))
 		self.assertEqual(copy.owner, EDITOR)
@@ -437,7 +444,7 @@ class TestSiteEditors(FrappeTestCase):
 
 	def test_editor_may_set_a_plain_canonical_url_but_no_template_code(self) -> None:
 		as_user(EDITOR)
-		page = frappe.get_doc("Builder Page", self.own.name)
+		page = frappe.get_doc("Builder Page", cast("str", self.own.name))
 		page.canonical_url = "https://own.psr.test/elsewhere"
 		page.save()
 		page.canonical_url = "https://own.psr.test/{{ frappe.session.user }}"
@@ -489,7 +496,7 @@ class TestSiteEditors(FrappeTestCase):
 		make_script("_test-order-script")
 		rows = {}
 		for page in (self.own, self.other):
-			doc = frappe.get_doc("Builder Page", page.name)
+			doc = frappe.get_doc("Builder Page", cast("str", page.name))
 			doc.append("client_scripts", {"builder_script": "_test-order-script"})
 			doc.save()
 			rows[page.name] = doc.client_scripts[-1].name
@@ -540,13 +547,13 @@ class TestEditorCompanies(FrappeTestCase):
 			if frappe.db.exists("Public Site", name):
 				frappe.delete_doc("Public Site", name, force=True)
 
-	def make_site(self, name, prefix, editors):
+	def make_site(self, name: str, prefix: str, editors: list[str]) -> PublicSite:
 		site = make_site(name, prefix, f"{prefix}.psr.test", editors)
 		site.company = self.company
 		site.save()
 		return site
 
-	def granted(self, marked=1):
+	def granted(self, marked: int = 1) -> list[str]:
 		filters = {"user": COMPANY_EDITOR, "allow": "Company", site_editor_companies.MARKER: marked}
 		return frappe.get_all("User Permission", filters=filters, pluck="for_value")
 

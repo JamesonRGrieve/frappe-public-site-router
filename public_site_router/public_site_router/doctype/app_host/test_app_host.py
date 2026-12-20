@@ -5,6 +5,7 @@ endpoint on the app host (single-use, expiring token bound to its host and the a
 session cookies set host-only) and the desk's app links."""
 
 import time
+from typing import TYPE_CHECKING, cast
 from urllib.parse import parse_qs, urlsplit
 
 from werkzeug.exceptions import HTTPException
@@ -17,6 +18,9 @@ from frappe.sessions import delete_session, get_expiry_in_seconds
 from frappe.tests.utils import FrappeTestCase
 from public_site_router import app_hosts, app_routing
 from public_site_router.tests import schema
+
+if TYPE_CHECKING:
+	from public_site_router.public_site_router.doctype.app_host.app_host import AppHost
 
 
 class TestAppHostSchema(schema.SchemaCase):
@@ -33,7 +37,14 @@ BROWSER_ACCEPT = "text/html,application/xhtml+xml,*/*;q=0.8"
 USER = "Administrator"
 
 
-def on_request(host, path="/", method="GET", query="", cookies=None, accept=BROWSER_ACCEPT) -> None:
+def on_request(
+	host: str,
+	path: str = "/",
+	method: str = "GET",
+	query: str = "",
+	cookies: dict[str, str] | None = None,
+	accept: str = BROWSER_ACCEPT,
+) -> None:
 	"""Make the current request a real Werkzeug request (as Frappe serves it) with a fresh response and cookie jar."""
 	headers = {"Accept": accept}
 	if cookies:
@@ -53,9 +64,9 @@ def as_guest() -> None:
 	frappe.local.session = frappe._dict(user="Guest", sid="Guest", data=frappe._dict())
 
 
-def make_app_host(host, app_route, login_host=LOGIN_HOST, enabled=1):
+def make_app_host(host: str, app_route: str, login_host: str = LOGIN_HOST, enabled: int = 1) -> AppHost:
 	frappe.db.delete("App Host", {"name": host})
-	return frappe.get_doc(
+	app_host = frappe.get_doc(
 		{
 			"doctype": "App Host",
 			"host": host,
@@ -64,14 +75,17 @@ def make_app_host(host, app_route, login_host=LOGIN_HOST, enabled=1):
 			"enabled": enabled,
 		}
 	).insert()
+	return cast("AppHost", app_host)
 
 
-def response_location():
+def response_location() -> str:
 	assert frappe.local.response.get("type") == "redirect", frappe.local.response
-	return frappe.local.response["location"]
+	return cast("str", frappe.local.response["location"])
 
 
 class TestAppHost(FrappeTestCase):
+	sid: str | None
+
 	def setUp(self) -> None:
 		frappe.set_user("Administrator")
 		make_app_host(CRM_HOST, "crm")
@@ -90,15 +104,15 @@ class TestAppHost(FrappeTestCase):
 		app_hosts.clear_app_host_map()
 		frappe.local.request = None
 
-	def sign_in(self):
+	def sign_in(self) -> str:
 		"""A real session for USER on the login host, as the login page creates one; its sid."""
 		on_request(LOGIN_HOST, "/login")
 		as_guest()
 		frappe.local.login_manager = LoginManager()
 		frappe.local.login_manager.login_as(USER)
-		return frappe.session.sid
+		return cast("str", frappe.session.sid)
 
-	def mint_token(self, target=CRM_HOST, next_path="/crm/leads?view=list"):
+	def mint_token(self, target: str = CRM_HOST, next_path: str = "/crm/leads?view=list") -> tuple[str, str]:
 		sid = self.sign_in()
 		on_request(LOGIN_HOST, "/api/method/public_site_router.app_hosts.handoff")
 		app_hosts.handoff(target=target, next=next_path, state=STATE)
@@ -107,7 +121,7 @@ class TestAppHost(FrappeTestCase):
 		self.assertEqual(url.path, "/api/method/public_site_router.app_hosts.accept")
 		return sid, parse_qs(url.query)["token"][0]
 
-	def accept_on(self, host, token, state=STATE) -> None:
+	def accept_on(self, host: str, token: str, state: str | None = STATE) -> None:
 		on_request(
 			host,
 			"/api/method/public_site_router.app_hosts.accept",
@@ -178,7 +192,15 @@ class TestAppHost(FrappeTestCase):
 
 	# before_request on an app host
 
-	def before_request(self, host, path, method="GET", query="", guest=True, accept=BROWSER_ACCEPT):
+	def before_request(
+		self,
+		host: str,
+		path: str,
+		method: str = "GET",
+		query: str = "",
+		guest: bool = True,
+		accept: str = BROWSER_ACCEPT,
+	) -> str | None:
 		on_request(host, path, method=method, query=query, accept=accept)
 		if guest:
 			as_guest()
@@ -187,8 +209,8 @@ class TestAppHost(FrappeTestCase):
 		try:
 			app_hosts.before_request()
 		except HTTPException as redirect:
-			self.assertEqual(redirect.response.status_code, app_hosts.HTTP_FOUND)
-			return redirect.response.headers["Location"]
+			self.assertEqual(cast("Response", redirect.response).status_code, app_hosts.HTTP_FOUND)
+			return cast("str", cast("Response", redirect.response).headers["Location"])
 		return None
 
 	def test_root_opens_the_app_keeping_the_query(self) -> None:
@@ -213,7 +235,10 @@ class TestAppHost(FrappeTestCase):
 		with self.assertRaises(HTTPException) as raised:
 			app_hosts.before_request()
 		self.assertEqual(
-			parse_qs(urlsplit(raised.exception.response.headers["Location"]).query)["state"], [STATE]
+			parse_qs(urlsplit(cast("Response", raised.exception.response).headers["Location"]).query)[
+				"state"
+			],
+			[STATE],
 		)
 
 	def test_everything_else_passes_through(self) -> None:

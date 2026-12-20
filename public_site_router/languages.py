@@ -65,7 +65,7 @@ def problems(rows: Sequence[Row], domains: Sequence[str], route_prefixes: Sequen
 	"""What makes a site's language rows unservable (empty when they are fine)."""
 	if not rows:
 		return []
-	found = []
+	found: list[str] = []
 	if sum(1 for row in rows if row.get("is_default")) != 1:
 		found.append("Exactly one language must be the default.")
 	languages = [row.get("language") for row in rows]

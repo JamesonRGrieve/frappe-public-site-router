@@ -9,7 +9,7 @@ the ERP's host moved onto it."""
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import urlsplit
 
 import frappe
@@ -25,11 +25,14 @@ from public_site_router.router import (
 	site_home,
 )
 
+if TYPE_CHECKING:
+	from public_site_router.router import PublicSite
+
 ROUTED_DOCTYPES = ("Web Page", "Builder Page", "Web Form")
 IMAGE_TAGS = ("image", "og:image", "twitter:image")
 
 
-def canonical_host(site: Any) -> str:
+def canonical_host(site: PublicSite) -> str:
 	return seo.primary_domain([row.domain for row in sorted(site.domains, key=lambda row: row.idx)])
 
 
@@ -43,7 +46,7 @@ def published(doctype: str, filters: dict[str, Any]) -> list[tuple[Any, Any]]:
 	return [(row.route, row.modified) for row in rows]
 
 
-def site_routes(site: Any) -> list[tuple[Any, Any]]:
+def site_routes(site: PublicSite) -> list[tuple[Any, Any]]:
 	"""``(endpoint, modified)`` for everything ``site`` publishes: its pages and forms (not its Not Found
 	page), its blog category's posts (and the listing at ``/``), and its store's Website Items."""
 	routes: list[tuple[Any, Any]] = []
@@ -61,7 +64,7 @@ def site_routes(site: Any) -> list[tuple[Any, Any]]:
 			routes += published("Website Item", {"webshop_store": site.webshop_store})
 	# Pages behind a dynamic-route Web Page, which only the app serving them can list: each
 	# ``public_site_sitemap_routes`` hook takes the site and returns ``(endpoint, modified)`` pairs.
-	get_attr = cast("Callable[[str], Callable[[Any], list[tuple[str, Any]]]]", frappe.get_attr)
+	get_attr = cast("Callable[[str], Callable[[PublicSite], list[tuple[str, Any]]]]", frappe.get_attr)
 	for method in frappe.get_hooks("public_site_sitemap_routes"):
 		routes += [
 			(route, modified)
@@ -71,7 +74,7 @@ def site_routes(site: Any) -> list[tuple[Any, Any]]:
 	return routes
 
 
-def language_urls(site: Any, host: str, endpoint: str) -> tuple[str, list[Any]]:
+def language_urls(site: PublicSite, host: str, endpoint: str) -> tuple[str, list[Any]]:
 	"""``(canonical URL, hreflang alternates)`` of the page at ``endpoint`` on ``site`` (``host`` its canonical host).
 
 	On a site with Languages (``site_languages``) the page is named by the original's endpoint (a translation has no
@@ -94,7 +97,7 @@ def language_urls(site: Any, host: str, endpoint: str) -> tuple[str, list[Any]]:
 	return url, languages.alternates(versions, host, path, seo.page_url)
 
 
-def require_site() -> Any:
+def require_site() -> PublicSite:
 	site = get_request_site()
 	if not site:
 		raise frappe.PageDoesNotExistError
@@ -109,12 +112,12 @@ def sitemap_xml() -> str:
 	return seo.sitemap_xml(entries)
 
 
-def language_domain(site: Any) -> Any:
+def language_domain(site: PublicSite) -> languages.Row | None:
 	"""The language row whose domain is this request's host, or None (the site's own hosts)."""
-	return languages.host_row(site.get("languages") or [], get_request_host())
+	return languages.host_row(cast("list[languages.Row]", site.get("languages") or []), get_request_host())
 
 
-def language_sitemap_entries(site: Any) -> list[Any]:
+def language_sitemap_entries(site: PublicSite) -> list[Any]:
 	"""A site with Languages: every language version of each page it publishes, each with all its versions as
 	hreflang alternates (x-default included). A sitemap lists only URLs on the host it is served on: a language's own
 	domain lists that language's versions, the site's hosts every other (default and prefixed) version."""
@@ -140,12 +143,14 @@ def robots_txt() -> str:
 	site = require_site()
 	# A language's own domain names its own sitemap (language_sitemap_entries); every other host the canonical one's.
 	host = (language_domain(site) or {}).get("domain") or canonical_host(site)
-	return seo.robots_txt(host, signal=seo.content_signal(site.get("content_signal")) or "")
+	return seo.robots_txt(
+		host, signal=seo.content_signal(cast("str | None", site.get("content_signal"))) or ""
+	)
 
 
 def llms_txt() -> str:
 	"""The site's /llms.txt (llmstxt.org): its own text, or a 404 when it has none."""
-	text = (require_site().get("llms_txt") or "").strip()
+	text = cast("str", require_site().get("llms_txt") or "").strip()
 	if not text:
 		raise frappe.PageDoesNotExistError
 	return text + "\n"
@@ -153,7 +158,7 @@ def llms_txt() -> str:
 
 def bing_site_auth_xml() -> str:
 	"""The site's /BingSiteAuth.xml (Bing Webmaster Tools ownership), or a 404 when it has no code."""
-	code = (require_site().get("bing_site_auth") or "").strip()
+	code = cast("str", require_site().get("bing_site_auth") or "").strip()
 	if not seo.valid_bing_code(code):
 		raise frappe.PageDoesNotExistError
 	return seo.bing_site_auth_xml(code)

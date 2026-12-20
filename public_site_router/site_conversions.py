@@ -6,19 +6,25 @@ Form submission creates a CRM Lead on a host of that site, and the site has a GA
 the ``conversions.PENDING_COOKIE`` cookie, which the Google tag's script reports as ``generate_lead`` once."""
 
 from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING, cast
 
 import frappe
 from public_site_router import analytics, conversions
 from public_site_router.router import get_request_site
 
+if TYPE_CHECKING:
+	from werkzeug.wrappers import Request
+
+	from frappe.model.document import Document
+
 LOG_TITLE = "public_site_router: generate_lead cookie"
 
 
-def _https(request) -> bool:
+def _https(request: Request) -> bool:
 	return request.scheme == "https" or request.headers.get("X-Forwarded-Proto", "").lower() == "https"
 
 
-def lead_after_insert(doc, method=None):
+def lead_after_insert(doc: Document, method: str | None = None) -> None:
 	"""doc_events hook: set the pending-lead cookie for a website lead (nothing outside a browser's request). It never
 	raises: any failure is logged and the lead is kept."""
 	request = getattr(frappe.local, "request", None)
@@ -27,10 +33,10 @@ def lead_after_insert(doc, method=None):
 	try:
 		web_form = frappe.form_dict.get("web_form") or ""
 		if not conversions.counts_as_lead(
-			public_site=doc.get("public_site"),
-			source=doc.get("source"),
+			public_site=cast("str | None", doc.get("public_site")),
+			source=cast("str | None", doc.get("source")),
 			web_form=web_form,
-			email=doc.get("email"),
+			email=cast("str | None", doc.get("email")),
 		):
 			return
 		site = get_request_site()
@@ -38,7 +44,7 @@ def lead_after_insert(doc, method=None):
 			return
 		if not analytics.valid_ga4_id(site.get("ga4_measurement_id") or ""):
 			return
-		title = frappe.db.get_value("Web Form", web_form, "title") or web_form
+		title = cast("str", frappe.db.get_value("Web Form", web_form, "title") or web_form)
 		value = conversions.append(
 			request.cookies.get(conversions.PENDING_COOKIE), conversions.lead_event(web_form, title)
 		)

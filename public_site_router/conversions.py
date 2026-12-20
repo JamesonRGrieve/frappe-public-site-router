@@ -12,6 +12,8 @@ visitor's GA client ID, so it hands the event to the browser in a short-lived co
 
 import base64
 import json
+from collections.abc import Mapping, Sequence
+from typing import cast
 
 LEAD_EVENT = "generate_lead"
 # Every event the Google tag's script reports; anything else in the cookie is dropped.
@@ -43,40 +45,44 @@ def counts_as_lead(
 	)
 
 
-def lead_event(web_form: str, title: str = "") -> dict:
+def lead_event(web_form: str, title: str = "") -> dict[str, object]:
 	"""The ``generate_lead`` event for a submission of ``web_form`` (params as the WordPress plugin sends them)."""
 	return {"e": LEAD_EVENT, "p": {"form_id": web_form, "form_name": title or web_form}}
 
 
-def encode(events: list[dict]) -> str:
+def encode(events: Sequence[Mapping[str, object]]) -> str:
 	"""``events`` as the cookie value: base64url (no padding) of a JSON list."""
 	raw = json.dumps(events, ensure_ascii=False, separators=(",", ":")).encode()
 	return base64.urlsafe_b64encode(raw).decode().rstrip("=")
 
 
-def decode(value: str | None) -> list[dict]:
+def decode(value: str | None) -> list[dict[str, object]]:
 	"""The valid events in a cookie value (the newest ``MAX_PENDING``); anything malformed is dropped."""
 	if not value:
 		return []
 	try:
 		raw = base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
-		items = json.loads(raw)
+		items = cast("object", json.loads(raw))
 	except ValueError, TypeError:
 		return []
 	if not isinstance(items, list):
 		return []
-	events = []
-	for item in items:
-		if not isinstance(item, dict) or item.get("e") not in EVENTS:
+	events: list[dict[str, object]] = []
+	for item in cast("list[object]", items):
+		if not isinstance(item, dict) or cast("dict[str, object]", item).get("e") not in EVENTS:
 			continue
-		params = item.get("p") if isinstance(item.get("p"), dict) else {}
+		fields = cast("dict[str, object]", item)
+		posted = fields.get("p")
+		params: dict[object, object] = (
+			cast("dict[object, object]", posted) if isinstance(posted, dict) else {}
+		)
 		clean = {
 			k: v for k, v in params.items() if isinstance(k, str) and isinstance(v, str | int | float | bool)
 		}
-		events.append({"e": item["e"], "p": clean})
+		events.append({"e": fields["e"], "p": clean})
 	return events[-MAX_PENDING:]
 
 
-def append(existing: str | None, event: dict) -> str:
+def append(existing: str | None, event: Mapping[str, object]) -> str:
 	"""The cookie value with ``event`` added after any events still waiting in ``existing``."""
 	return encode([*decode(existing), event][-MAX_PENDING:])

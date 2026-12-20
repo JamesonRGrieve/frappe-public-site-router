@@ -117,7 +117,7 @@ def policy(*, ga4: bool = False, matomo_base: str = "", turnstile: bool = False,
 		d["frame-src"] += TURNSTILE
 	for directive, sources in parse_extra(extra).items():
 		d[directive] += sources
-	parts = []
+	parts: list[str] = []
 	for directive in ORDER:
 		seen: list[str] = []
 		for source in d[directive]:

@@ -5,11 +5,17 @@
 Frappe view-tracking endpoint for public site hosts: it records a Web Page View stamped with the site, which
 Frappe's own ``make_view_log`` cannot do (it only accepts views on the ERP's host)."""
 
+from collections.abc import MutableMapping
+from typing import TYPE_CHECKING, cast
+
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 from frappe.rate_limiter import rate_limit
 from public_site_router import analytics, chrome
 from public_site_router.router import get_request_site, page_site
+
+if TYPE_CHECKING:
+	from public_site_router.router import PublicSite
 
 LOG_ENDPOINT = "/api/method/public_site_router.site_analytics.log_view"
 # One beacon per page load; generous for a person, tight for a script.
@@ -31,18 +37,18 @@ WEB_PAGE_VIEW_FIELDS = {
 }
 
 
-def ensure_custom_fields():
+def ensure_custom_fields() -> None:
 	"""after_migrate hook: Web Page View's ``public_site`` field (idempotent)."""
 	create_custom_fields(WEB_PAGE_VIEW_FIELDS, update=True)
 
 
-def privacy_url(site):
+def privacy_url(site: PublicSite) -> str:
 	"""The site's privacy page as a path on its hosts ("" when it has none), for the consent banner's link."""
-	route = (site.get("privacy_route") or "").strip("/")
+	route = cast("str", site.get("privacy_route") or "").strip("/")
 	return f"/{route}" if route else ""
 
 
-def update_website_context(context):
+def update_website_context(context: MutableMapping[str, str | None]) -> None:
 	"""update_website_context hook: the request's site's analytics snippets on its pages."""
 	page = page_site(context)
 	if not page:
@@ -50,9 +56,9 @@ def update_website_context(context):
 	site, _endpoint = page
 	snippets = analytics.head_snippets(
 		view_tracking=bool(site.get("view_tracking")),
-		ga4_measurement_id=site.get("ga4_measurement_id") or "",
-		matomo_url=site.get("matomo_url") or "",
-		matomo_site_id=site.get("matomo_site_id") or "",
+		ga4_measurement_id=cast("str", site.get("ga4_measurement_id") or ""),
+		matomo_url=cast("str", site.get("matomo_url") or ""),
+		matomo_site_id=cast("str", site.get("matomo_site_id") or ""),
 		log_endpoint=LOG_ENDPOINT,
 		visitor_ids=bool(site.get("visitor_ids")),
 		privacy_url=privacy_url(site),
@@ -66,7 +72,7 @@ def update_website_context(context):
 @rate_limit(limit=VIEWS_PER_MINUTE, seconds=SECONDS_PER_MINUTE)
 def log_view(
 	referrer=None, user_tz=None, source=None, medium=None, campaign=None, content=None, visitor_id=None
-):
+) -> None:
 	"""Record one page view on a public site's host (the tracker's beacon); anything else is ignored. The
 	visitor ID is kept only on a site with visitor IDs on."""
 	site = get_request_site()

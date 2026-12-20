@@ -32,13 +32,16 @@ site's cached HTML is never served on another site's host."""
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, TypedDict, cast
 from urllib.parse import urlsplit, urlunsplit
 
 import frappe
 from frappe.website.path_resolver import resolve_path as frappe_resolve_path
 from public_site_router import analytics, csp, seo, site_languages
 from public_site_router.app_routing import normalize_host
+
+if TYPE_CHECKING:
+	from public_site_router.public_site_router.doctype.public_site.public_site import PublicSite
 
 SITE_MAP_CACHE_KEY = "public_site_router_site_map"
 HTTP_OK = 200
@@ -100,11 +103,17 @@ PAYMENT_PAGE_SEGMENTS = frozenset(
 STORE_GENERATOR_DOCTYPES = {"Website Item": "published", "Item Group": "show_in_website"}
 
 
-def get_site_map() -> dict[str, Any]:
+class SiteMap(TypedDict):
+	hosts: dict[str, str]
+	closed_hosts: dict[str, str]
+	prefixes: dict[str, str]
+
+
+def get_site_map() -> SiteMap:
 	"""{"hosts": {host: site}, "prefixes": {prefix: site}} for every enabled Public Site, plus
 	"closed_hosts": {host: site} for disabled ones (a site not yet launched, or taken down)."""
 
-	def build() -> dict[str, Any] | None:
+	def build() -> SiteMap | None:
 		# Installed but not yet migrated (hooks live, tables absent): route nothing rather
 		# than fail every web request. Not cached, so the map appears once migrate runs.
 		if not frappe.db.table_exists("Public Site"):
@@ -123,7 +132,7 @@ def get_site_map() -> dict[str, Any]:
 			"prefixes": {s.route_prefix: s.name for s in sites if s.enabled},
 		}
 
-	return cast("dict[str, Any] | None", frappe.cache.get_value(SITE_MAP_CACHE_KEY, build)) or {
+	return cast("SiteMap | None", frappe.cache.get_value(SITE_MAP_CACHE_KEY, build)) or {
 		"hosts": {},
 		"closed_hosts": {},
 		"prefixes": {},
@@ -139,14 +148,14 @@ def get_request_host() -> str:
 	return normalize_host(request.host) if request else ""
 
 
-def get_request_site() -> Any:
+def get_request_site() -> PublicSite | None:
 	"""The Public Site serving this request, or None."""
 	host = get_request_host()
 	site = get_site_map()["hosts"].get(host) if host else None
-	return frappe.get_cached_doc("Public Site", site) if site else None
+	return cast("PublicSite", frappe.get_cached_doc("Public Site", site)) if site else None
 
 
-def page_site(context: Any) -> tuple[Any, str] | None:
+def page_site(context: Any) -> tuple[PublicSite, str] | None:
 	"""``(site, endpoint)`` for a page render on a Public Site's host, for update_website_context hooks;
 	None off a site host, on technical pages and on 404s."""
 	site = get_request_site()
@@ -162,7 +171,7 @@ def page_site(context: Any) -> tuple[Any, str] | None:
 	return site, endpoint
 
 
-def page_site_or_not_found(context: Any) -> tuple[Any, str] | None:
+def page_site_or_not_found(context: Any) -> tuple[PublicSite, str] | None:
 	"""``(site, endpoint)`` like ``page_site``, but also on the site's own Not Found page: it renders the site's header
 	and footer, with their forms (zephyrex.ca's Contact popover), so it needs what makes those forms work."""
 	site = get_request_site()
@@ -176,7 +185,7 @@ def page_site_or_not_found(context: Any) -> tuple[Any, str] | None:
 def get_request_store() -> str | None:
 	"""webshop_store_resolver hook (frappe-webshop fork): this request's Webshop Store."""
 	site = get_request_site()
-	return (site.get("webshop_store") or None) if site else None
+	return cast("str | None", site.get("webshop_store") or None) if site else None
 
 
 def get_request_public_route(route: str) -> str:
@@ -222,7 +231,7 @@ def is_store_generator_route(route: str) -> bool:
 	)
 
 
-def is_site_blog_post(site: Any, route: str) -> bool:
+def is_site_blog_post(site: PublicSite, route: str) -> bool:
 	"""A published Blog Post (blog app) in ``site``'s Blog Category, routed ``route``."""
 	category = site.get("blog_category")
 	return bool(
@@ -232,7 +241,7 @@ def is_site_blog_post(site: Any, route: str) -> bool:
 	)
 
 
-def site_home(site: Any) -> str:
+def site_home(site: PublicSite) -> str:
 	"""The route ``/`` maps to: a blog site's category listing, else its home page."""
 	category = site.get("blog_category")
 	if category:
@@ -240,7 +249,7 @@ def site_home(site: Any) -> str:
 	return f"{site.route_prefix}/{site.home_route}"
 
 
-def is_shared_route(site: Any, path: str) -> bool:
+def is_shared_route(site: PublicSite, path: str) -> bool:
 	"""Whether ``path`` (not one of ``site``'s own pages) may be served on ``site``'s hosts."""
 	if path in TECHNICAL_ROUTES:
 		return True
@@ -253,13 +262,13 @@ def is_shared_route(site: Any, path: str) -> bool:
 	)
 
 
-def not_found_endpoint(site: Any) -> str | None:
+def not_found_endpoint(site: PublicSite) -> str | None:
 	"""The endpoint of ``site``'s own Not Found page (its ``not_found_route`` under its prefix), or None."""
-	route = (site.get("not_found_route") or "").strip("/")
+	route = cast("str", site.get("not_found_route") or "").strip("/")
 	return f"{site.route_prefix}/{route}" if route else None
 
 
-def site_endpoint(site: Any, path: str, prefixes: dict[str, Any]) -> str | None:
+def site_endpoint(site: PublicSite, path: str, prefixes: dict[str, str]) -> str | None:
 	"""The route ``path`` maps to on ``site``'s hosts (None = pass through unchanged)."""
 	if not path:
 		return site_home(site)
@@ -283,7 +292,7 @@ def site_endpoint(site: Any, path: str, prefixes: dict[str, Any]) -> str | None:
 	raise frappe.PageDoesNotExistError
 
 
-def site_path(site: Any, path: str) -> str:
+def site_path(site: PublicSite, path: str) -> str:
 	"""The route ``path`` resolves to on ``site``'s hosts, in the request's language (``site_languages``): a language
 	prefix is taken off first, a translation's own route is a 404, and the language's translation of a page is served
 	in its place. A site's own page without a prefix is in its default language; a shared route without one keeps the
@@ -351,17 +360,17 @@ def security_headers(response: Any, request: Any) -> None:
 	site = get_request_site()
 	if not (site and site.get("security_headers")):
 		return
-	mode = site.get("csp_mode") or ""
+	mode = cast("str", site.get("csp_mode") or "")
 	missing = seo.missing_security_headers(set(response.headers.keys()))
-	if csp.replaces_frame_options(mode, site.get("csp_sources") or ""):
+	if csp.replaces_frame_options(mode, cast("str", site.get("csp_sources") or "")):
 		missing.pop("X-Frame-Options", None)
 	response.headers.update(missing)
 	if mode in csp.MODES:
 		value = csp.policy(
 			ga4=bool(site.get("ga4_measurement_id")),
-			matomo_base=analytics.matomo_base(site.get("matomo_url") or "") or "",
+			matomo_base=analytics.matomo_base(cast("str", site.get("matomo_url") or "")) or "",
 			turnstile=bool(site.get("turnstile_site_key")),
-			extra=site.get("csp_sources") or "",
+			extra=cast("str", site.get("csp_sources") or ""),
 		)
 		for name, header_value in csp.header(mode, value).items():
 			response.headers.setdefault(name, header_value)
@@ -377,7 +386,7 @@ def security_headers(response: Any, request: Any) -> None:
 				manager.cookies[name]["httponly"] = True
 
 
-def clean_location(site: Any, location: str) -> str:
+def clean_location(site: PublicSite, location: str) -> str:
 	"""``location`` with ``site``'s own route prefix removed, so it names the clean URL."""
 	url = urlsplit(location)
 	if url.netloc and normalize_host(url.netloc) != get_request_host():

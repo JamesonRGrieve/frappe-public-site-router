@@ -13,7 +13,7 @@ from public_site_router import languages, redirects
 from public_site_router.router import get_request_host, get_request_site
 
 if TYPE_CHECKING:
-	from public_site_router.public_site_router.doctype.public_site.public_site import PublicSite
+	from public_site_router.router import PublicSite
 
 
 def site_rules(site: PublicSite) -> list[redirects.Rule]:
@@ -45,7 +45,7 @@ def before_request() -> None:
 	request = frappe.local.request
 	if request.method not in redirects.NAVIGATION_METHODS:
 		return
-	site = cast("PublicSite | None", get_request_site())
+	site = get_request_site()
 	if not site:
 		return
 	query = request.query_string.decode("latin-1")

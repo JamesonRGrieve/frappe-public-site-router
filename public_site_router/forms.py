@@ -8,6 +8,8 @@ before Frappe accepts it (site_forms.accept). Values are validated before they r
 analytics.js_string, so no field can close the script."""
 
 import re
+from collections.abc import Mapping
+from typing import cast
 
 from .analytics import WEB_FORM_ACCEPT_PATH, js_string
 
@@ -66,13 +68,13 @@ def head_html(site_key: str) -> str:
 	return f"<script>{loader}</script>"
 
 
-def token_from(form: dict) -> str:
+def token_from(form: Mapping[str, object]) -> str:
 	"""The Turnstile token a submission carries, or "" when it carries none (or an oversized one)."""
 	token = form.get(RESPONSE_FIELD) or ""
 	return token if isinstance(token, str) and 0 < len(token) <= TOKEN_MAX else ""
 
 
-def verify_payload(secret: str, token: str, remote_ip: str | None) -> dict:
+def verify_payload(secret: str, token: str, remote_ip: str | None) -> dict[str, str]:
 	"""The form body Cloudflare's siteverify endpoint takes."""
 	body = {"secret": secret, "response": token}
 	if remote_ip:
@@ -80,9 +82,9 @@ def verify_payload(secret: str, token: str, remote_ip: str | None) -> dict:
 	return body
 
 
-def verified(result: dict, expected_hosts: set[str]) -> bool:
+def verified(result: object, expected_hosts: set[str]) -> bool:
 	"""Cloudflare's siteverify answer passes: success, and the challenge was solved on one of the site's hosts."""
-	if not isinstance(result, dict) or result.get("success") is not True:
+	if not isinstance(result, dict) or cast("dict[str, object]", result).get("success") is not True:
 		return False
-	hostname = (result.get("hostname") or "").lower()
+	hostname = (cast("str | None", cast("dict[str, object]", result).get("hostname")) or "").lower()
 	return not expected_hosts or hostname in expected_hosts

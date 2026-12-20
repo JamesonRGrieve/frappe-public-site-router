@@ -30,6 +30,7 @@ if TYPE_CHECKING:
 
 	from frappe.database.database import Row
 	from frappe.model.document import Document
+	from public_site_router.router import PublicSite
 
 SERIAL_NO = "Serial No"
 GENOTYPE = "Animal Genotype"
@@ -79,7 +80,7 @@ def ensure_custom_fields() -> bool:
 	return True
 
 
-def _site() -> Document:
+def _site() -> PublicSite:
 	"""The request's Public Site; a 404 off a site host, on a site without a company, or without frappe-farm."""
 	site = get_request_site()
 	if not site or not site.get("company") or not farm_installed():

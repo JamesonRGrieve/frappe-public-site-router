@@ -2,14 +2,14 @@
 """Blog Posts of a Public Site routed under its prefix (issue #1). ``blog_routes`` holds the logic."""
 
 from collections.abc import Iterable
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import frappe
 from frappe.model.document import Document
 from public_site_router import blog_routes
 
 if TYPE_CHECKING:
-	from public_site_router.public_site_router.doctype.public_site.public_site import PublicSite
+	from public_site_router.router import PublicSite
 
 # A site whose prefix changes re-routes up to this many posts in the save itself; more go to a background job.
 REROUTE_INLINE_LIMIT = 200
@@ -29,10 +29,10 @@ def post_route(route: str, category: str, retired: Iterable[str] = ()) -> str:
 def prefix_post_route(doc: Document, method: str | None = None) -> None:
 	"""Blog Post validate hook: routes a post of a Public Site's Blog Category ``<prefix>/<slug>``. Runs after the
 	blog app's own validate, which fills in a missing route."""
-	category = doc.get("blog_category")
+	category = cast("str | None", doc.get("blog_category"))
 	if not category:
 		return
-	doc.route = post_route(doc.get("route") or "", category)
+	doc.route = post_route(cast("str", doc.get("route") or ""), category)
 
 
 def reroute_posts(category: str, old_prefix: str) -> None:
@@ -47,7 +47,7 @@ def reroute_on_prefix_change(site: PublicSite) -> None:
 	"""Public Site on_update: a changed ``route_prefix`` re-routes the site's posts, in the save when there are few
 	and in a background job (after the save commits) when there are more than ``REROUTE_INLINE_LIMIT``."""
 	before = site.get_doc_before_save()
-	category = site.get("blog_category")
+	category = cast("str | None", site.get("blog_category"))
 	if not before or not category or before.route_prefix == site.route_prefix:
 		return
 	if frappe.db.count("Blog Post", {"blog_category": category}) <= REROUTE_INLINE_LIMIT:

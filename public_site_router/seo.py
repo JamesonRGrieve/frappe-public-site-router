@@ -80,10 +80,11 @@ _ROUTE_PARAM = re.compile(
 )
 
 
-def dynamic_route_pattern(route: str) -> re.Pattern:
+def dynamic_route_pattern(route: str) -> re.Pattern[str]:
 	"""A compiled matcher for a dynamic route (Frappe's ``<name>``, ``<path:name>`` or ``:name`` parameters): a
 	parameter matches one path segment, a ``path`` parameter the rest of the path."""
-	parts, last = [], 0
+	parts: list[str] = []
+	last = 0
 	for match in _ROUTE_PARAM.finditer(route):
 		parts.append(re.escape(route[last : match.start()]))
 		parts.append(".+" if match.group("converter") == "path" else "[^/]+")
@@ -213,7 +214,7 @@ def content_signal(value: str | None) -> str | None:
 	"""``value`` as a normalised Content-Signal line value (``search=yes, ai-input=yes, ai-train=no``), "" for
 	none, or None when it is not one: each part a known signal set to yes or no, each signal at most once."""
 	parts = [p.strip().lower() for p in (value or "").split(",") if p.strip()]
-	seen = {}
+	seen: dict[str, str] = {}
 	for part in parts:
 		name, _, answer = (s.strip() for s in part.partition("="))
 		if name not in CONTENT_SIGNALS or answer not in ("yes", "no") or name in seen:

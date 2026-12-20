@@ -6,6 +6,9 @@
 Public Site has a Turnstile secret key, a submission is accepted only with a token Cloudflare verifies for one of
 that site's hosts. Everywhere else it is Frappe's own ``accept``, unchanged."""
 
+from collections.abc import Mapping, MutableMapping
+from typing import TYPE_CHECKING, cast
+
 import requests
 
 import frappe
@@ -14,28 +17,32 @@ from frappe.website.doctype.web_form.web_form import accept as frappe_accept
 from public_site_router import analytics, chrome, forms
 from public_site_router.router import get_request_site, page_site_or_not_found
 
+if TYPE_CHECKING:
+	from frappe.model.document import Document
+	from public_site_router.router import PublicSite
+
 VERIFY_TIMEOUT_SECONDS = 10
 # The CRM Lead field each kept UTM tag goes to (added by crm_multi_company; set only where it exists).
 LEAD_UTM_FIELDS = {tag: f"cmc_utm_{tag}" for tag in analytics.LEAD_UTM_FIELDS}
 
 
-def update_website_context(context):
+def update_website_context(context: MutableMapping[str, str | None]) -> None:
 	"""update_website_context hook: the Turnstile script and widget loader on a protected site's pages, its Not Found
 	page included (the Contact popover in its footer was refused with 403 for want of a token, 2026-11-13)."""
 	page = page_site_or_not_found(context)
 	if not page:
 		return
 	site, _endpoint = page
-	chrome.add_head_html(context, forms.head_html(site.get("turnstile_site_key") or ""))
+	chrome.add_head_html(context, forms.head_html(cast("str", site.get("turnstile_site_key") or "")))
 
 
-def _secret(site) -> str:
+def _secret(site: PublicSite) -> str:
 	if not site.get("turnstile_site_key"):
 		return ""
 	return site.get_password("turnstile_secret_key", raise_exception=False) or ""
 
 
-def check_submission(site, form_dict) -> None:
+def check_submission(site: PublicSite, form_dict: Mapping[str, object]) -> None:
 	"""Raise unless the submission carries a Turnstile token Cloudflare verifies for this site (no-op for a site
 	without a secret key)."""
 	secret = _secret(site)
@@ -75,7 +82,7 @@ def accept(web_form, data, *args, **kwargs):
 	return frappe_accept(web_form, data)
 
 
-def lead_before_insert(doc, method=None):
+def lead_before_insert(doc: Document, method: str | None = None) -> None:
 	"""CRM Lead before_insert: a lead a Public Site form creates keeps the session's campaign, source and medium
 	(``accept`` read them) in crm_multi_company's cmc_utm_* fields, where those fields exist. This app never imports
 	crm_multi_company. Its own before_insert fills only the fields still empty (from the visitor's first tagged Web

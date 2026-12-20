@@ -8,5 +8,5 @@ no_cache = 1
 base_template_path = "www/public_site_sitemap.xml"
 
 
-def get_context(context):
+def get_context(context: object) -> dict[str, str]:
 	return {"sitemap_xml": sitemap_xml()}

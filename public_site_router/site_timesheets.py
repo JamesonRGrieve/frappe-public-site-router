@@ -28,6 +28,7 @@ from public_site_router.site_seo import canonical_host
 if TYPE_CHECKING:
 	from frappe import _dict
 	from frappe.model.document import Document
+	from public_site_router.router import PublicSite
 
 TIMESHEET = "Timesheet"
 SHARE_KEY = "Document Share Key"
@@ -118,8 +119,8 @@ def _contact_of(customer: str, contact: str) -> str:
 	return email
 
 
-def _site_for(site_name: str, company: str) -> Document:
-	site = frappe.get_doc("Public Site", site_name)
+def _site_for(site_name: str, company: str) -> PublicSite:
+	site = cast("PublicSite", frappe.get_doc("Public Site", site_name))
 	if not site.get("enabled") or not site.get("timesheet_approval_route") or not site.get("domains"):
 		frappe.throw(_("{0} has no timesheet approval page.").format(site_name))
 	if site.get("company") and site.get("company") != company:

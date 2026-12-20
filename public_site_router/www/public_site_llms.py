@@ -9,5 +9,5 @@ no_cache = 1
 base_template_path = "www/public_site_llms.txt"
 
 
-def get_context(context):
+def get_context(context: object) -> dict[str, str]:
 	return {"llms_txt": llms_txt()}

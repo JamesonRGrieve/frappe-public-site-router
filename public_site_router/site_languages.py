@@ -30,12 +30,21 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from importlib import import_module
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import frappe
 from frappe import _
 from public_site_router import languages
 from public_site_router.app_routing import normalize_host
+
+if TYPE_CHECKING:
+	from public_site_router.public_site_router.doctype.public_site_domain.public_site_domain import (
+		PublicSiteDomain,
+	)
+	from public_site_router.public_site_router.doctype.public_site_language.public_site_language import (
+		PublicSiteLanguage,
+	)
+	from public_site_router.router import PublicSite
 
 TRANSLATION_OF = "psr_translation_of"
 TRANSLATION_LANGUAGE = "psr_language"
@@ -97,34 +106,38 @@ def ensure_custom_fields() -> None:
 	create_custom_fields(present, update=True)
 
 
-def validate_languages(site: Any) -> None:
+def validate_languages(site: PublicSite) -> None:
 	"""Public Site ``validate``: the rows normalised (prefix lowercase, domain as a host) and servable."""
-	for row in site.get("languages") or []:
+	rows = cast("list[PublicSiteLanguage]", site.get("languages") or [])
+	for row in rows:
 		row.url_prefix = (row.url_prefix or "").strip().strip("/").lower() or None
 		row.domain = normalize_host(row.domain) if row.domain else None
 	route_prefixes = cast("list[str]", frappe.get_all("Public Site", pluck="route_prefix"))
-	domains = [row.domain for row in site.get("domains") or []]
-	found = languages.problems(site.get("languages") or [], domains, [*route_prefixes, site.route_prefix])
+	domains = [row.domain for row in cast("list[PublicSiteDomain]", site.get("domains") or [])]
+	found = languages.problems(
+		cast("list[languages.Row]", rows), domains, [*route_prefixes, site.route_prefix]
+	)
 	if found:
 		frappe.throw("<br>".join(_(problem) for problem in found), title=_("Languages"))
 
 
-def request_language(site: Any, path: str, host: str) -> tuple[Any, str, bool]:
+def request_language(site: PublicSite, path: str, host: str) -> tuple[PublicSiteLanguage | None, str, bool]:
 	"""``(row, path, explicit)``: the row the request is in, the path without its language prefix, and whether the
 	host or the prefix chose it (else the row is the default one, or None for a site without languages)."""
-	rows = site.get("languages") or []
+	rows = cast("list[languages.Row]", site.get("languages") or [])
 	if not rows:
 		return None, path, False
-	row = languages.host_row(rows, host)
+	row = cast("PublicSiteLanguage | None", languages.host_row(rows, host))
 	if row:
 		return row, path, True
-	row, rest = languages.prefix_row(rows, path)
+	found, rest = languages.prefix_row(rows, path)
+	row = cast("PublicSiteLanguage | None", found)
 	if row:
 		return row, rest, True
-	return languages.default_row(rows), path, False
+	return cast("PublicSiteLanguage | None", languages.default_row(rows)), path, False
 
 
-def use_language(row: Any, endpoint: str) -> None:
+def use_language(row: PublicSiteLanguage, endpoint: str) -> None:
 	"""The request rendered in ``row``'s language: ``frappe.local.lang``, the router's flag and the cookie."""
 	frappe.local.lang = row.language
 	frappe.local.flags.public_site_language = row.language
@@ -176,14 +189,17 @@ def has_version(endpoint: str, language: str) -> bool:
 	)
 
 
-def versions(site: Any, endpoint: str) -> list[Any]:
+def versions(site: PublicSite, endpoint: str) -> list[PublicSiteLanguage]:
 	"""``site``'s language rows the page at ``endpoint`` has a version in: the default, and each other with one."""
 	return [
-		row for row in site.get("languages") or [] if row.is_default or has_version(endpoint, row.language)
+		row
+		for row in cast("list[PublicSiteLanguage]", site.get("languages") or [])
+		if row.is_default or has_version(endpoint, row.language)
 	]
 
 
-def price_list(site: Any, language: str) -> str | None:
+def price_list(site: PublicSite, language: str) -> str | None:
 	"""The price list ``site``'s row for ``language`` sells from, or None."""
-	row = next((row for row in site.get("languages") or [] if row.language == language), None)
+	rows = cast("list[PublicSiteLanguage]", site.get("languages") or [])
+	row = next((row for row in rows if row.language == language), None)
 	return (str(row.price_list) or None) if row and row.price_list else None

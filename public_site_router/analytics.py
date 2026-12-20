@@ -11,6 +11,7 @@ endpoint instead, which stamps each view with its site."""
 
 import json
 import re
+from collections.abc import Mapping
 from urllib.parse import parse_qs, urlsplit
 
 from public_site_router import conversions
@@ -264,11 +265,11 @@ def session_utm_script() -> str:
 	)
 
 
-def lead_utm(form: dict, referer: str | None) -> dict[str, str]:
+def lead_utm(form: Mapping[str, object], referer: str | None) -> dict[str, str]:
 	"""The campaign, source and medium a Web Form submission's lead keeps: the utm_* tags the page posted (the
 	session's first tagged landing, from the view tracker), else those in the submitting page's own URL (its
 	Referer). Values are trimmed and capped; medium is lower-cased, as Web Page View stores it."""
-	posted = {k: form.get(f"utm_{k}") for k in LEAD_UTM_FIELDS}
+	posted: Mapping[str, object] = {k: form.get(f"utm_{k}") for k in LEAD_UTM_FIELDS}
 	posted = {k: v for k, v in posted.items() if isinstance(v, str) and v.strip()}
 	if not posted:
 		query = parse_qs(urlsplit(referer or "").query)
@@ -309,7 +310,7 @@ def head_snippets(
 ) -> str:
 	"""Every configured provider's snippet for one site. A half-configured or invalid provider adds
 	nothing (Public Site validation rejects those values on save)."""
-	snippets = []
+	snippets: list[str] = []
 	if view_tracking:
 		snippets.append(view_tracker_snippet(log_endpoint, visitor_ids))
 	if valid_ga4_id(ga4_measurement_id):
@@ -319,7 +320,7 @@ def head_snippets(
 	return "".join(snippets)
 
 
-def view_path(referer: str, site_hosts: set[str]) -> str | None:
+def view_path(referer: str | None, site_hosts: set[str]) -> str | None:
 	"""The page a view beacon came from, as Web Page View stores it ("/" for the home page, else the path
 	without its leading slash), when its Referer is on one of the site's hosts and is a page."""
 	parts = urlsplit(referer or "")

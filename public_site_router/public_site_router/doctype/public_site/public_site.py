@@ -84,7 +84,7 @@ class PublicSite(Document):
 		webshop_store: DF.Data | None
 	# end: auto-generated types
 
-	def validate(self):
+	def validate(self) -> None:
 		self.validate_route_prefix()
 		self.normalize_domains()
 		self.validate_unique_domains()
@@ -111,7 +111,7 @@ class PublicSite(Document):
 				)
 			self.set(field, route)
 
-	def on_update(self):
+	def on_update(self) -> None:
 		clear_site_map()
 		clear_scope_cache()
 		site_blog.reroute_on_prefix_change(self)
@@ -120,20 +120,20 @@ class PublicSite(Document):
 		# Rendered pages carry the site's analytics and canonical host; drop them so a change shows at once.
 		clear_website_cache()
 
-	def on_trash(self):
+	def on_trash(self) -> None:
 		clear_site_map()
 		clear_website_cache()
 
-	def after_delete(self):
+	def after_delete(self) -> None:
 		# The site's editors lose the Company User Permission it granted, unless another site of theirs needs it.
 		site_editor_companies.sync_site(self)
 
-	def after_rename(self, old_name, new_name, merge=False):
+	def after_rename(self, old_name, new_name, merge=False) -> None:
 		# The site map and rendered pages (og:site_name) name the site; Frappe updates links to it.
 		clear_site_map()
 		clear_website_cache()
 
-	def validate_csp(self):
+	def validate_csp(self) -> None:
 		"""A bad Extra CSP Sources line is refused here, so it is never served (a broken policy would block the
 		site's own assets once enforced)."""
 		if self.csp_mode and self.csp_mode not in csp.MODES:
@@ -159,23 +159,23 @@ class PublicSite(Document):
 			except ValueError as error:
 				frappe.throw(_("{0}, {1}").format(self.meta.get_label(fieldname), error))
 
-	def validate_editors(self):
+	def validate_editors(self) -> None:
 		seen = set()
 		for row in self.editors:
 			if row.user in seen:
 				frappe.throw(_("{0} is listed twice under Editors.").format(row.user))
 			seen.add(row.user)
 
-	def validate_route_prefix(self):
+	def validate_route_prefix(self) -> None:
 		self.route_prefix = (self.route_prefix or "").strip("/").lower()
 		if not PREFIX_PATTERN.match(self.route_prefix):
 			frappe.throw(_("Route Prefix must be one URL segment of lowercase letters, digits and dashes."))
 
-	def normalize_domains(self):
+	def normalize_domains(self) -> None:
 		for row in self.domains:
 			row.domain = normalize_host(row.domain)
 
-	def validate_unique_domains(self):
+	def validate_unique_domains(self) -> None:
 		mine = [row.domain for row in self.domains]
 		if len(mine) != len(set(mine)):
 			frappe.throw(_("A domain is listed twice on this site."))
@@ -195,7 +195,7 @@ class PublicSite(Document):
 				if host:
 					frappe.throw(_("Domain {0} is an App Host or an App Host's Login Host.").format(host))
 
-	def validate_webshop_store(self):
+	def validate_webshop_store(self) -> None:
 		if not self.webshop_store:
 			return
 		if not frappe.db.table_exists("Webshop Store"):
@@ -203,7 +203,7 @@ class PublicSite(Document):
 		if not frappe.db.exists("Webshop Store", self.webshop_store):
 			frappe.throw(_("Webshop Store {0} does not exist.").format(self.webshop_store))
 
-	def validate_analytics(self):
+	def validate_analytics(self) -> None:
 		self.ga4_measurement_id = (self.ga4_measurement_id or "").strip().upper()
 		if self.ga4_measurement_id and not analytics.valid_ga4_id(self.ga4_measurement_id):
 			frappe.throw(_("GA4 Measurement ID must look like G-XXXXXXXXXX."))
@@ -218,12 +218,12 @@ class PublicSite(Document):
 			frappe.throw(_("Matomo needs both its URL and this site's numeric Site ID."))
 		self.matomo_url = base
 
-	def validate_form_protection(self):
+	def validate_form_protection(self) -> None:
 		self.turnstile_site_key = (self.turnstile_site_key or "").strip()
 		if self.turnstile_site_key and not forms.valid_site_key(self.turnstile_site_key):
 			frappe.throw(_("Turnstile Site Key must be a Cloudflare Turnstile site key (0x…)."))
 
-	def validate_crawler_files(self):
+	def validate_crawler_files(self) -> None:
 		signal = seo.content_signal(self.content_signal)
 		if signal is None:
 			frappe.throw(
@@ -236,7 +236,7 @@ class PublicSite(Document):
 		if self.bing_site_auth and not seo.valid_bing_code(self.bing_site_auth):
 			frappe.throw(_("Bing Site Auth must be the code from BingSiteAuth.xml (letters and digits)."))
 
-	def validate_blog_category(self):
+	def validate_blog_category(self) -> None:
 		if not self.blog_category:
 			return
 		if not frappe.db.table_exists("Blog Category"):
@@ -252,7 +252,7 @@ class PublicSite(Document):
 			)
 
 
-def backfill_primary_domains():
+def backfill_primary_domains() -> None:
 	"""after_migrate: sites saved before Primary Domain existed get it from their first domain (idempotent)."""
 	for site in frappe.get_all("Public Site", fields=["name", "primary_domain"]):
 		first = frappe.get_all(

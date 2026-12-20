@@ -30,7 +30,7 @@ PUBLIC_SITE_BASE = "public_site_router/templates/public_site_base.html"
 STANDALONE_WEB_PAGE = "public_site_router/templates/standalone_web_page.html"
 
 
-def update_website_context(context):
+def update_website_context(context) -> None:
 	"""update_website_context hook: render site-host pages, including their Not Found page, on the base template
 	without Frappe's navbar, and standalone pages without Frappe's website assets. A page that chose its own base
 	template or page template keeps it."""

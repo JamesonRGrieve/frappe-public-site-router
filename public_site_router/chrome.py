@@ -27,7 +27,7 @@ VOID = frozenset(
 class _TopLevel(HTMLParser):
 	"""Character spans of the top-level elements of an HTML fragment, and whether each is marked main content."""
 
-	def __init__(self, text: str):
+	def __init__(self, text: str) -> None:
 		super().__init__(convert_charrefs=False)
 		self.lines = [0]
 		for line in text.splitlines(keepends=True):
@@ -78,7 +78,7 @@ def wrap_main(html: str) -> str:
 class _Hero(HTMLParser):
 	"""The attributes of the first ``<img fetchpriority="high">`` that isn't lazy-loaded."""
 
-	def __init__(self):
+	def __init__(self) -> None:
 		super().__init__()
 		self.attrs: dict[str, str] | None = None
 

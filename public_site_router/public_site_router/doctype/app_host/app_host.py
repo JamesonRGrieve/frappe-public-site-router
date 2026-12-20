@@ -28,11 +28,11 @@ class AppHost(Document):
 		login_host: DF.Data
 	# end: auto-generated types
 
-	def before_naming(self):
+	def before_naming(self) -> None:
 		# Named by its host, so normalise it before the name is taken from it.
 		self.host = normalize_host(self.host)
 
-	def validate(self):
+	def validate(self) -> None:
 		self.host = normalize_host(self.host)
 		self.login_host = normalize_host(self.login_host)
 		self.app_route = app_routing.normalize_app_route(self.app_route)
@@ -57,7 +57,7 @@ class AppHost(Document):
 		self.validate_login_hosts()
 		self.validate_unique_route()
 
-	def validate_not_public_site(self):
+	def validate_not_public_site(self) -> None:
 		for field in ("host", "login_host"):
 			site = public_site_of(self.get(field))
 			if site:
@@ -67,7 +67,7 @@ class AppHost(Document):
 					)
 				)
 
-	def validate_login_hosts(self):
+	def validate_login_hosts(self) -> None:
 		# A login host that were also an app host would hand its own sign-in off in a loop.
 		others = {"name": ["!=", self.name]}
 		if frappe.db.exists("App Host", {**others, "login_host": self.host}):
@@ -75,7 +75,7 @@ class AppHost(Document):
 		if frappe.db.exists("App Host", {**others, "host": self.login_host}):
 			frappe.throw(_("Login Host {0} is itself an App Host.").format(self.login_host))
 
-	def validate_unique_route(self):
+	def validate_unique_route(self) -> None:
 		# The desk links each app route of a login host to one host.
 		taken = frappe.db.get_value(
 			"App Host",
@@ -89,8 +89,8 @@ class AppHost(Document):
 				)
 			)
 
-	def on_update(self):
+	def on_update(self) -> None:
 		clear_app_host_map()
 
-	def on_trash(self):
+	def on_trash(self) -> None:
 		clear_app_host_map()

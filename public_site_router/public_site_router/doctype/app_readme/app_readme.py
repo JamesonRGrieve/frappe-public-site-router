@@ -26,10 +26,10 @@ class AppReadme(Document):
 		title: DF.Data
 	# end: auto-generated types
 
-	def before_naming(self):
+	def before_naming(self) -> None:
 		self.app = (self.app or "").strip().lower()
 
-	def validate(self):
+	def validate(self) -> None:
 		self.app = (self.app or "").strip().lower()
 		if not readme.valid_app(self.app):
 			frappe.throw(_("App must be one URL segment of lowercase letters, digits, - and _."))
@@ -44,7 +44,7 @@ class AppReadme(Document):
 				)
 			)
 
-	def on_update(self):
+	def on_update(self) -> None:
 		# A new repository (or a first save) is fetched right away instead of at the next hourly run.
 		if self.enabled and (not self.html or self.has_value_changed("repo_url")):
 			app_readmes.queue_refresh(self.name)

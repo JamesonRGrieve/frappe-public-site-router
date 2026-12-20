@@ -164,7 +164,7 @@ def app_readme() -> dict:
 	return row
 
 
-def update_website_context(context):
+def update_website_context(context) -> None:
 	"""The app page's title and description are the app's own (Builder's page title is the same for every app)."""
 	row = getattr(frappe.local, "app_readme", None)
 	if not row:

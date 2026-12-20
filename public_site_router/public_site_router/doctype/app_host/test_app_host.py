@@ -80,7 +80,8 @@ def on_request(
 
 
 def as_guest() -> None:
-	frappe.local.session = frappe._dict(user="Guest", sid="Guest", data=frappe._dict[str, object]())
+	data = cast("frappe._dict[str, object]", frappe._dict())
+	frappe.local.session = frappe._dict(user="Guest", sid="Guest", data=data)
 
 
 def make_app_host(host: str, app_route: str, login_host: str = LOGIN_HOST, enabled: int = 1) -> AppHost:

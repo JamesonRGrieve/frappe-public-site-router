@@ -804,7 +804,10 @@ class TestPublicSiteSeo(FrappeTestCase):
 		frappe.local.path = endpoint
 		return cast(
 			"SeoContext",
-			frappe._dict({"metatags": frappe._dict[str, str](), "head_html": "<meta name=x>"} | values),
+			frappe._dict(
+				{"metatags": cast("frappe._dict[str, str]", frappe._dict()), "head_html": "<meta name=x>"}
+				| values
+			),
 		)
 
 	def test_canonical_and_og_url_name_the_clean_url_on_the_canonical_host(self) -> None:
@@ -1031,7 +1034,7 @@ class TestPublicSiteAnalytics(FrappeTestCase):
 	def page_head(self, endpoint: str = "zx/home") -> str:
 		frappe.local.path = endpoint
 		context: frappe._dict[str, object] = frappe._dict(
-			{"metatags": frappe._dict[str, str](), "head_html": ""}
+			{"metatags": cast("frappe._dict[str, str]", frappe._dict()), "head_html": ""}
 		)
 		site_analytics.update_website_context(context)
 		return cast("str", context.head_html)
@@ -1143,7 +1146,7 @@ class TestFormProtectionOnNotFound(FrappeTestCase):
 		frappe.local.path = endpoint
 		frappe.local.flags.public_site_endpoint = endpoint
 		context: frappe._dict[str, object] = frappe._dict(
-			{"head_html": "", "metatags": frappe._dict[str, str]()}
+			{"head_html": "", "metatags": cast("frappe._dict[str, str]", frappe._dict())}
 		)
 		if status:
 			context.http_status_code = status
@@ -1161,7 +1164,7 @@ class TestFormProtectionOnNotFound(FrappeTestCase):
 
 		on_host("erp.example.test")
 		context: frappe._dict[str, object] = frappe._dict(
-			{"head_html": "", "metatags": frappe._dict[str, str]()}
+			{"head_html": "", "metatags": cast("frappe._dict[str, str]", frappe._dict())}
 		)
 		site_forms.update_website_context(context)
 		self.assertNotIn("turnstile", cast("str", context.head_html))

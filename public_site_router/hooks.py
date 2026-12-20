@@ -7,9 +7,10 @@ app_publisher = "Zephyrex Technologies Limited"
 app_description = "Isolate several businesses' public websites and webshop stores on one Frappe site, by host"
 app_email = "info@zephyrex.ca"
 app_license = "AGPL-3.0-or-later"
-app_version = _version
+app_version: str = _version
 
-required_apps = ["frappe"]
+# The type is a comment because bench reads this line as text: it needs `required_apps = [`.
+required_apps = ["frappe"]  # type: list[str]
 
 # Doctype saves in developer mode regenerate each controller's TYPE_CHECKING field block.
 export_python_type_annotations = True
@@ -23,7 +24,7 @@ website_path_resolver = "public_site_router.router.resolve_path"
 # Rewrites a redirect to a site's prefixed route into its clean URL on that site's hosts, gives a page the
 # router refused its real 404 status (Frappe renders a resolver's refusal as a 200 Not Found), and adds the
 # security headers on sites that ask for them.
-after_request = [
+after_request: list[str] = [
 	"public_site_router.router.clean_redirect",
 	"public_site_router.router.not_found_status",
 	"public_site_router.router.security_headers",
@@ -31,7 +32,7 @@ after_request = [
 
 # Canonical link, og:url and og:site_name naming the request's site's canonical host, the site's
 # analytics providers (Frappe view tracking, GA4, Matomo), and the base template without Frappe's navbar.
-update_website_context = [
+update_website_context: list[str] = [
 	"public_site_router.site_seo.update_website_context",
 	"public_site_router.site_analytics.update_website_context",
 	"public_site_router.site_forms.update_website_context",
@@ -44,7 +45,7 @@ update_website_context = [
 
 # The apps screen's "Web Pages" tile: website editors (Website Manager, not System Manager) cannot open Frappe's
 # Framework app, so this is the app they land in and pick as their default.
-add_to_apps_screen = [
+add_to_apps_screen: list[dict[str, str]] = [
 	{
 		"name": "public_site_router",
 		"logo": "/assets/public_site_router/images/web-pages.svg",
@@ -57,7 +58,7 @@ add_to_apps_screen = [
 # App Hosts: on an app's own host, / opens the app and a signed-out visitor is handed off to the login host. Site
 # Editors: Builder's AI agent and its every-site methods are refused. Site redirects: a Public Site's Redirects on its
 # own hosts.
-before_request = [
+before_request: list[str] = [
 	"public_site_router.app_hosts.before_request",
 	"public_site_router.site_editors.before_request",
 	"public_site_router.site_redirects.before_request",
@@ -65,7 +66,7 @@ before_request = [
 
 # Frappe apps' own app menus (e.g. CRM's) read frappe.apps.get_apps; on a login or app host it links each app with
 # an App Host on its host.
-override_whitelisted_methods = {
+override_whitelisted_methods: dict[str, str] = {
 	"frappe.apps.get_apps": "public_site_router.app_hosts.get_apps",
 	# Web Form submissions: Turnstile verified on a protected Public Site's hosts, then Frappe's own accept.
 	"frappe.website.doctype.web_form.web_form.accept": "public_site_router.site_forms.accept",
@@ -80,14 +81,14 @@ override_whitelisted_methods = {
 }
 
 # Site Editors (Public Site → Editors, role Site Editor): Builder documents of their own sites only.
-has_permission = {
+has_permission: dict[str, str] = {
 	"Builder Page": "public_site_router.site_editors.page_permission",
 	"Builder Component": "public_site_router.site_editors.component_permission",
 	"Block Template": "public_site_router.site_editors.pattern_permission",
 	"Builder Client Script": "public_site_router.site_editors.script_permission",
 	"Builder Snapshot": "public_site_router.site_editors.snapshot_permission",
 }
-permission_query_conditions = {
+permission_query_conditions: dict[str, str] = {
 	"Builder Page": "public_site_router.site_editors.page_conditions",
 	"Builder Component": "public_site_router.site_editors.component_conditions",
 	"Block Template": "public_site_router.site_editors.pattern_conditions",
@@ -97,7 +98,7 @@ permission_query_conditions = {
 
 # Web Page View's public_site field (views stamped with their site), and the canonical-URL template on site Builder
 # Pages saved before it existed.
-after_migrate = [
+after_migrate: list[str] = [
 	"public_site_router.site_analytics.ensure_custom_fields",
 	"public_site_router.site_seo.backfill_builder_canonicals",
 	"public_site_router.site_editors.ensure_role",
@@ -115,7 +116,7 @@ after_migrate = [
 
 # A site's Builder Pages name their clean URL as canonical (Builder prints its own canonical link from canonical_url).
 # Site Editors' saves are checked against the stored document too (site_editors).
-doc_events = {
+doc_events: dict[str, dict[str, str | list[str]]] = {
 	"Builder Page": {
 		"validate": [
 			"public_site_router.site_seo.set_builder_canonical",
@@ -145,9 +146,9 @@ webshop_price_list_resolver = "public_site_router.router.get_request_price_list"
 
 # App Readmes: an app page's body is its repository's README, re-fetched hourly (a 304 when unchanged) and read by
 # the page through a Jinja method (app_readmes).
-scheduler_events = {"hourly": ["public_site_router.app_readmes.refresh_all"]}
+scheduler_events: dict[str, list[str]] = {"hourly": ["public_site_router.app_readmes.refresh_all"]}
 # Available animals and litters (frappe-farm, soft): the listing's and detail page's Jinja methods (site_animals).
-jinja = {
+jinja: dict[str, list[str]] = {
 	"methods": [
 		"public_site_router.app_readmes.app_readme",
 		"public_site_router.site_animals.available_animals",

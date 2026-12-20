@@ -6,6 +6,7 @@ installed) per-store listing, search, product pages and cart quotations through 
 webshop_store_resolver hook."""
 
 import unittest
+from typing import TYPE_CHECKING, cast
 from unittest.mock import patch
 
 from werkzeug.test import EnvironBuilder
@@ -26,6 +27,9 @@ from public_site_router.router import (
 )
 from public_site_router.tests import schema
 
+if TYPE_CHECKING:
+	from public_site_router.router import PublicSite
+
 ZX = "_Test Zephyrex Site"
 HUB = "_Test 3S Hub Site"
 ZX_STORE = "_Test Zephyrex Store"
@@ -36,17 +40,24 @@ class TestPublicSiteSchema(schema.SchemaCase):
 	DOCTYPE = "Public Site"
 
 
-def on_host(host):
+def on_host(host: str | None) -> None:
 	"""Make the current request a real Werkzeug request for ``host`` (as Frappe serves it)."""
 	frappe.local.request = Request(EnvironBuilder(base_url=f"http://{host}/").get_environ()) if host else None
 	frappe.local.flags.pop("public_site_not_found", None)
 	frappe.local.flags.pop("public_site_endpoint", None)
 
 
-def make_site(name, prefix, domains, company=None, webshop_store=None, blog_category=None):
+def make_site(
+	name: str,
+	prefix: str,
+	domains: list[str],
+	company: str | None = None,
+	webshop_store: str | None = None,
+	blog_category: str | None = None,
+) -> PublicSite:
 	if frappe.db.exists("Public Site", name):
 		frappe.delete_doc("Public Site", name, force=True)
-	return frappe.get_doc(
+	site = frappe.get_doc(
 		{
 			"doctype": "Public Site",
 			"site_name": name,
@@ -59,9 +70,10 @@ def make_site(name, prefix, domains, company=None, webshop_store=None, blog_cate
 			"domains": [{"domain": d} for d in domains],
 		}
 	).insert()
+	return cast("PublicSite", site)
 
 
-def make_web_page(route, title):
+def make_web_page(route: str, title: str) -> None:
 	frappe.db.delete("Web Page", {"route": route})
 	frappe.get_doc(
 		{"doctype": "Web Page", "title": title, "route": route, "published": 1, "main_section": title}
@@ -94,9 +106,9 @@ class TestPublicSiteRouting(FrappeTestCase):
 
 	def test_host_selects_site(self):
 		on_host("www.zephyrex.test:8443")
-		self.assertEqual(get_request_site().name, ZX)
+		self.assertEqual(cast("PublicSite", get_request_site()).name, ZX)
 		on_host("3shub.test")
-		self.assertEqual(get_request_site().name, HUB)
+		self.assertEqual(cast("PublicSite", get_request_site()).name, HUB)
 		on_host("erp.example.test")
 		self.assertIsNone(get_request_site())
 
@@ -222,7 +234,7 @@ class TestPublicSiteRouting(FrappeTestCase):
 		# a loaded site has only the original fields. Routing must treat the absent ones as unset.
 		from public_site_router.router import is_shared_route, is_site_blog_post, site_home
 
-		pre_migrate = frappe._dict(name=ZX, route_prefix="zx", home_route="home")
+		pre_migrate = cast("PublicSite", frappe._dict(name=ZX, route_prefix="zx", home_route="home"))
 		self.assertEqual(site_home(pre_migrate), "zx/home")
 		self.assertFalse(is_site_blog_post(pre_migrate, "anything"))
 		self.assertFalse(is_shared_route(pre_migrate, "cart"))
@@ -1037,11 +1049,11 @@ class TestPublicSiteAnalytics(FrappeTestCase):
 	def test_renaming_a_site_carries_its_views_and_hosts(self):
 		view = frappe.get_doc({"doctype": "Web Page View", "path": "/", "public_site": ZX}).insert()
 		on_host("zephyrex.test")
-		self.assertEqual(get_request_site().name, ZX)
+		self.assertEqual(cast("PublicSite", get_request_site()).name, ZX)
 		renamed = frappe.rename_doc("Public Site", ZX, f"{ZX} Renamed")
 		self.assertEqual(frappe.db.get_value("Public Site", renamed, "site_name"), renamed)
 		self.assertEqual(frappe.db.get_value("Web Page View", view.name, "public_site"), renamed)
-		self.assertEqual(get_request_site().name, renamed)
+		self.assertEqual(cast("PublicSite", get_request_site()).name, renamed)
 
 
 class TestFormProtectionOnNotFound(FrappeTestCase):

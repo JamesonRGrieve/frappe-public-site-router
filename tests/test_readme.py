@@ -16,7 +16,7 @@ class TestRepoBase:
 		"url",
 		[BASE, BASE + "/", BASE + ".git", BASE + ".git.git", " " + BASE + " "],
 	)
-	def test_forge_repository(self, url) -> None:
+	def test_forge_repository(self, url: str) -> None:
 		assert readme.repo_base(url) == BASE
 
 	@pytest.mark.parametrize(
@@ -32,7 +32,7 @@ class TestRepoBase:
 			"ssh://forgejo@192.168.6.193:2222/Zephyrex/frappe-licensing.git",
 		],
 	)
-	def test_anything_else_refused(self, url) -> None:
+	def test_anything_else_refused(self, url: str) -> None:
 		with pytest.raises(ValueError):
 			readme.repo_base(url)
 
@@ -42,11 +42,11 @@ class TestRepoBase:
 
 class TestValidApp:
 	@pytest.mark.parametrize("name", ["licensing", "crm-heat", "inventory_tracking", "a1"])
-	def test_valid(self, name) -> None:
+	def test_valid(self, name: str) -> None:
 		assert readme.valid_app(name)
 
 	@pytest.mark.parametrize("name", ["", "Licensing", "-x", "a/b", "a.b", "x" * 65, "a b"])
-	def test_invalid(self, name) -> None:
+	def test_invalid(self, name: str) -> None:
 		assert not readme.valid_app(name)
 
 
@@ -87,7 +87,7 @@ class TestAbsoluteLinks:
 			"HTTP://x.example/",
 		],
 	)
-	def test_non_relative_left_alone(self, value) -> None:
+	def test_non_relative_left_alone(self, value: str) -> None:
 		html = f'<a href="{value}">x</a>'
 		assert readme.absolute_links(html, BASE) == html
 
@@ -115,7 +115,7 @@ class TestDropTitle:
 
 
 class TestSignature:
-	def sign(self, secret, body):
+	def sign(self, secret: str, body: bytes) -> str:
 		return hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
 
 	def test_valid(self) -> None:
@@ -136,7 +136,7 @@ class TestSignature:
 	@pytest.mark.parametrize(
 		"secret,signature", [("", "abc"), (None, "abc"), ("s3cret", None), ("s3cret", "")]
 	)
-	def test_missing_never_valid(self, secret, signature) -> None:
+	def test_missing_never_valid(self, secret: str | None, signature: str | None) -> None:
 		assert not readme.signature_valid(secret, b"{}", signature)
 
 
@@ -157,5 +157,5 @@ class TestPushedRepo:
 			None,
 		],
 	)
-	def test_ignored(self, payload) -> None:
+	def test_ignored(self, payload: object) -> None:
 		assert readme.pushed_repo(payload) is None

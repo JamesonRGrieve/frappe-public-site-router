@@ -11,14 +11,14 @@ class TestIsStandalone:
 		assert chrome.is_standalone(1, "Web Page", None)
 
 	@pytest.mark.parametrize("setting", [0, None, False])
-	def test_site_without_the_setting_keeps_frappe_assets(self, setting) -> None:
+	def test_site_without_the_setting_keeps_frappe_assets(self, setting: object) -> None:
 		# None is also a site whose Standalone Pages column a migrate hasn't added yet.
 		assert not chrome.is_standalone(setting, "Web Page", None)
 
 	@pytest.mark.parametrize(
 		"doctype", ["Website Item", "Item Group", "Blog Post", "Web Form", "Builder Page", None]
 	)
-	def test_pages_other_apps_style_keep_frappe_assets(self, doctype) -> None:
+	def test_pages_other_apps_style_keep_frappe_assets(self, doctype: str | None) -> None:
 		assert not chrome.is_standalone(1, doctype, None)
 
 	def test_page_with_its_own_template_keeps_it(self) -> None:
@@ -27,24 +27,24 @@ class TestIsStandalone:
 
 class TestAddHeadHtml:
 	def test_frappe_page_gets_it_in_head_html(self) -> None:
-		context = {"head_html": "<meta a>"}
+		context: dict[str, str | None] = {"head_html": "<meta a>"}
 		chrome.add_head_html(context, "<link b>")
 		assert context == {"head_html": "<meta a><link b>"}
 
 	def test_builder_page_gets_it_in_its_own_head_too(self) -> None:
 		# Builder fills _head_html (its page and settings head HTML) before the hooks run.
-		context = {"_head_html": "<style>x</style>"}
+		context: dict[str, str | None] = {"_head_html": "<style>x</style>"}
 		chrome.add_head_html(context, "<link b>")
 		assert context == {"_head_html": "<style>x</style><link b>", "head_html": "<link b>"}
 
 	def test_builder_page_with_an_empty_head(self) -> None:
-		context = {"_head_html": None}
+		context: dict[str, str | None] = {"_head_html": None}
 		chrome.add_head_html(context, "<link b>")
 		assert context["_head_html"] == "<link b>"
 
 	@pytest.mark.parametrize("html", ["", None])
-	def test_nothing_to_add_leaves_the_context_alone(self, html) -> None:
-		context = {"_head_html": "h"}
+	def test_nothing_to_add_leaves_the_context_alone(self, html: str | None) -> None:
+		context: dict[str, str | None] = {"_head_html": "h"}
 		chrome.add_head_html(context, html)
 		assert context == {"_head_html": "h"}
 
@@ -137,7 +137,7 @@ class TestHeroPreload:
 			'<img fetchpriority="high">',
 		],
 	)
-	def test_no_hero_no_preload(self, html) -> None:
+	def test_no_hero_no_preload(self, html: str | None) -> None:
 		assert chrome.hero_preload(html) == ""
 
 	def test_attribute_values_are_escaped(self) -> None:
@@ -150,16 +150,16 @@ class TestHeroPreload:
 
 class TestPrependHeadHtml:
 	def test_goes_first_in_head_html(self) -> None:
-		context = {"head_html": "<script>analytics()</script>"}
+		context: dict[str, str | None] = {"head_html": "<script>analytics()</script>"}
 		chrome.prepend_head_html(context, "<link rel=preload>")
 		assert context["head_html"] == "<link rel=preload><script>analytics()</script>"
 
 	def test_builder_page_gets_it_first_in_its_own_head_too(self) -> None:
-		context = {"head_html": "", chrome.BUILDER_HEAD_HTML: "<meta>"}
+		context: dict[str, str | None] = {"head_html": "", chrome.BUILDER_HEAD_HTML: "<meta>"}
 		chrome.prepend_head_html(context, "<link rel=preload>")
 		assert context[chrome.BUILDER_HEAD_HTML] == "<link rel=preload><meta>"
 
 	def test_nothing_to_add_leaves_the_context_alone(self) -> None:
-		context = {"head_html": "<x>"}
+		context: dict[str, str | None] = {"head_html": "<x>"}
 		chrome.prepend_head_html(context, "")
 		assert context == {"head_html": "<x>"}

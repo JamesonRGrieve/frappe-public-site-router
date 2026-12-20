@@ -2,7 +2,8 @@
 """Turnstile on a protected Public Site's Web Form submissions, and standalone pages' chrome, against a real test
 site. Cloudflare's siteverify endpoint is replaced by a stub; nothing leaves the test."""
 
-from unittest.mock import patch
+from typing import TYPE_CHECKING, cast
+from unittest.mock import MagicMock, patch
 
 import requests
 
@@ -12,6 +13,9 @@ from public_site_router import forms, site_chrome, site_forms
 from public_site_router.public_site_router.doctype.public_site.test_public_site import make_site, on_host
 from public_site_router.router import clear_site_map
 
+if TYPE_CHECKING:
+	from public_site_router.public_site_router.doctype.public_site.public_site import PublicSite
+
 ZX = "_Test Zephyrex Site"
 SITE_KEY = "0x4AAAAAAAAAAAAAAAAAAAAA"
 TOKEN = "turnstile-token"
@@ -20,10 +24,10 @@ TOKEN = "turnstile-token"
 class Answer:
 	"""What requests.post returns: Cloudflare's JSON answer, or a body that isn't JSON."""
 
-	def __init__(self, result) -> None:
+	def __init__(self, result: object) -> None:
 		self.result = result
 
-	def json(self):
+	def json(self) -> object:
 		if isinstance(self.result, Exception):
 			raise self.result
 		return self.result
@@ -42,13 +46,13 @@ class TestTurnstile(FrappeTestCase):
 		frappe.db.rollback()
 		clear_site_map()
 
-	def protect(self):
+	def protect(self) -> PublicSite:
 		self.site.turnstile_site_key = SITE_KEY
 		self.site.turnstile_secret_key = "test-secret"
 		self.site.save()
-		return frappe.get_doc("Public Site", ZX)
+		return cast("PublicSite", frappe.get_doc("Public Site", ZX))
 
-	def check(self, answer, form=None):
+	def check(self, answer: Answer, form: dict[str, str] | None = None) -> MagicMock:
 		form = {forms.RESPONSE_FIELD: TOKEN} if form is None else form
 		with patch.object(site_forms.requests, "post", return_value=answer) as post:
 			site_forms.check_submission(self.protect(), form)

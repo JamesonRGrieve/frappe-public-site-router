@@ -8,8 +8,8 @@ the ERP's host moved onto it."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from typing import TYPE_CHECKING, Any, cast
+from collections.abc import Callable, Mapping, MutableMapping
+from typing import TYPE_CHECKING, Protocol, cast
 from urllib.parse import urlsplit
 
 import frappe
@@ -26,30 +26,53 @@ from public_site_router.router import (
 )
 
 if TYPE_CHECKING:
+	from datetime import date, datetime
+
+	from frappe.model.document import Document
 	from public_site_router.router import PublicSite
 
 ROUTED_DOCTYPES = ("Web Page", "Builder Page", "Web Form")
 IMAGE_TAGS = ("image", "og:image", "twitter:image")
 
 
+class _PublishedRow(Protocol):
+	"""A row of the published-routes query in ``published``."""
+
+	route: str
+	modified: datetime
+
+
+class _BuilderPage(Protocol):
+	"""The fields of a Builder Page this module sets and reads."""
+
+	route: str | None
+	canonical_url: str | None
+
+
+class _BuilderPageRow(_BuilderPage, Protocol):
+	"""A row of the Builder Page query in ``backfill_builder_canonicals``."""
+
+	name: str
+
+
 def canonical_host(site: PublicSite) -> str:
 	return seo.primary_domain([row.domain for row in sorted(site.domains, key=lambda row: row.idx)])
 
 
-def published(doctype: str, filters: dict[str, Any]) -> list[tuple[Any, Any]]:
+def published(doctype: str, filters: dict[str, object]) -> list[tuple[str, datetime]]:
 	if not frappe.db.table_exists(doctype):
 		return []
 	rows = cast(
-		"list[Any]",
+		"list[_PublishedRow]",
 		frappe.get_all(doctype, filters={"published": 1, **filters}, fields=["route", "modified"]),
 	)
 	return [(row.route, row.modified) for row in rows]
 
 
-def site_routes(site: PublicSite) -> list[tuple[Any, Any]]:
+def site_routes(site: PublicSite) -> list[tuple[str, date | datetime | None]]:
 	"""``(endpoint, modified)`` for everything ``site`` publishes: its pages and forms (not its Not Found
 	page), its blog category's posts (and the listing at ``/``), and its store's Website Items."""
-	routes: list[tuple[Any, Any]] = []
+	routes: list[tuple[str, date | datetime | None]] = []
 	not_found = not_found_endpoint(site)
 	for doctype in ROUTED_DOCTYPES:
 		routes += [
@@ -64,7 +87,9 @@ def site_routes(site: PublicSite) -> list[tuple[Any, Any]]:
 			routes += published("Website Item", {"webshop_store": site.webshop_store})
 	# Pages behind a dynamic-route Web Page, which only the app serving them can list: each
 	# ``public_site_sitemap_routes`` hook takes the site and returns ``(endpoint, modified)`` pairs.
-	get_attr = cast("Callable[[str], Callable[[PublicSite], list[tuple[str, Any]]]]", frappe.get_attr)
+	get_attr = cast(
+		"Callable[[str], Callable[[PublicSite], list[tuple[str, date | datetime | None]]]]", frappe.get_attr
+	)
 	for method in frappe.get_hooks("public_site_sitemap_routes"):
 		routes += [
 			(route, modified)
@@ -74,7 +99,7 @@ def site_routes(site: PublicSite) -> list[tuple[Any, Any]]:
 	return routes
 
 
-def language_urls(site: PublicSite, host: str, endpoint: str) -> tuple[str, list[Any]]:
+def language_urls(site: PublicSite, host: str, endpoint: str) -> tuple[str, list[tuple[str, str]]]:
 	"""``(canonical URL, hreflang alternates)`` of the page at ``endpoint`` on ``site`` (``host`` its canonical host).
 
 	On a site with Languages (``site_languages``) the page is named by the original's endpoint (a translation has no
@@ -117,13 +142,13 @@ def language_domain(site: PublicSite) -> languages.Row | None:
 	return languages.host_row(cast("list[languages.Row]", site.get("languages") or []), get_request_host())
 
 
-def language_sitemap_entries(site: PublicSite) -> list[Any]:
+def language_sitemap_entries(site: PublicSite) -> list[seo.SitemapEntry]:
 	"""A site with Languages: every language version of each page it publishes, each with all its versions as
 	hreflang alternates (x-default included). A sitemap lists only URLs on the host it is served on: a language's own
 	domain lists that language's versions, the site's hosts every other (default and prefixed) version."""
 	host = canonical_host(site)
-	served_domain = (language_domain(site) or {}).get("domain")
-	pages: list[Any] = []
+	served_domain = (language_domain(site) or cast("languages.Row", {})).get("domain")
+	pages: list[tuple[str, date | datetime | None, tuple[tuple[str, str], ...]]] = []
 	for endpoint, modified in site_routes(site):
 		# A translation is listed as its original's version, never at its own route (a 404).
 		if not endpoint or seo.is_dynamic_route(endpoint) or site_languages.is_translation(endpoint):
@@ -142,7 +167,9 @@ def language_sitemap_entries(site: PublicSite) -> list[Any]:
 def robots_txt() -> str:
 	site = require_site()
 	# A language's own domain names its own sitemap (language_sitemap_entries); every other host the canonical one's.
-	host = (language_domain(site) or {}).get("domain") or canonical_host(site)
+	host = cast(
+		"str", (language_domain(site) or cast("languages.Row", {})).get("domain") or canonical_host(site)
+	)
 	return seo.robots_txt(
 		host, signal=seo.content_signal(cast("str | None", site.get("content_signal"))) or ""
 	)
@@ -167,13 +194,13 @@ def bing_site_auth_xml() -> str:
 HTTP_NOT_FOUND = 404
 
 
-def is_not_found(context: Any) -> bool:
+def is_not_found(context: Mapping[str, object]) -> bool:
 	return context.get("http_status_code") == HTTP_NOT_FOUND or bool(
 		frappe.local.flags.get("public_site_not_found")
 	)
 
 
-def update_website_context(context: Any) -> None:
+def update_website_context(context: frappe._dict[str, object]) -> None:
 	"""update_website_context hook: canonical link, Open Graph URL tags and the site's favicon on its pages."""
 	# A Builder Page's canonical_url arrives here as its raw field. On a normal page Builder renders it after this hook;
 	# on a page served as a 404 (the site's Not Found page) it doesn't, and would print the template itself. Blank, it
@@ -201,10 +228,11 @@ def update_website_context(context: Any) -> None:
 	head += seo.hreflang_links(alternates)
 	if site.get("favicon"):
 		# base.html renders `favicon` as the tab icon; the same image is the home-screen icon.
-		context.favicon = seo.site_asset_url(site.favicon, erp_hosts, host)
-		head += seo.touch_icon_link(context.favicon)
+		favicon = seo.site_asset_url(cast("str", site.favicon), erp_hosts, host)
+		context.favicon = favicon
+		head += seo.touch_icon_link(favicon)
 	chrome.add_head_html(context, head)
-	tags = context.get("metatags")
+	tags = cast("dict[str, str] | None", context.get("metatags"))
 	if tags is None:
 		return
 	tags["og:url"] = url
@@ -214,19 +242,22 @@ def update_website_context(context: Any) -> None:
 			tags[key] = seo.rehost(tags[key], erp_hosts, host)
 
 
-def set_canonical_parts(context: Any, host: str, path: str) -> None:
+def set_canonical_parts(context: MutableMapping[str, object], host: str, path: str) -> None:
 	"""The values ``seo.BUILDER_CANONICAL_TEMPLATE`` renders from."""
 	context[seo.CANONICAL_HOST_KEY] = host
 	context[seo.CANONICAL_PATH_KEY] = path
 
 
-def set_builder_canonical(doc: Any, method: str | None = None) -> None:
+def set_builder_canonical(doc: Document, method: str | None = None) -> None:
 	"""Builder Page validate hook: a page under a site prefix with no canonical_url of its own gets the template that
 	names its clean URL on the site's canonical host (``seo.BUILDER_CANONICAL_TEMPLATE``)."""
 	del method
-	url = seo.builder_canonical_url(doc.route, get_site_map()["prefixes"], doc.get("canonical_url"))
+	page = cast("_BuilderPage", doc)
+	url = seo.builder_canonical_url(
+		page.route, get_site_map()["prefixes"], cast("str | None", doc.get("canonical_url"))
+	)
 	if url:
-		doc.canonical_url = url
+		page.canonical_url = url
 
 
 def backfill_builder_canonicals() -> None:
@@ -235,8 +266,10 @@ def backfill_builder_canonicals() -> None:
 	if not frappe.db.table_exists("Builder Page"):
 		return
 	prefixes = get_site_map()["prefixes"]
-	rows = cast("list[Any]", frappe.get_all("Builder Page", fields=["name", "route", "canonical_url"]))
-	clear_document_cache = cast("Callable[..., Any]", frappe.clear_document_cache)
+	rows = cast(
+		"list[_BuilderPageRow]", frappe.get_all("Builder Page", fields=["name", "route", "canonical_url"])
+	)
+	clear_document_cache = cast("Callable[[str, str], None]", frappe.clear_document_cache)
 	for row in rows:
 		url = seo.builder_canonical_url(row.route, prefixes, row.canonical_url)
 		if url:

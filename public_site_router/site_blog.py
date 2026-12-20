@@ -2,7 +2,7 @@
 """Blog Posts of a Public Site routed under its prefix (issue #1). ``blog_routes`` holds the logic."""
 
 from collections.abc import Iterable
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Protocol, cast
 
 import frappe
 from frappe.model.document import Document
@@ -10,6 +10,13 @@ from public_site_router import blog_routes
 
 if TYPE_CHECKING:
 	from public_site_router.router import PublicSite
+
+
+class _BlogPost(Protocol):
+	"""What ``prefix_post_route`` sets on the blog app's Blog Post."""
+
+	route: str
+
 
 # A site whose prefix changes re-routes up to this many posts in the save itself; more go to a background job.
 REROUTE_INLINE_LIMIT = 200
@@ -22,7 +29,7 @@ def post_route(route: str, category: str, retired: Iterable[str] = ()) -> str:
 	prefix = frappe.db.get_value("Public Site", {"blog_category": category}, "route_prefix")
 	if not prefix:
 		return route
-	prefixes = [*frappe.get_all("Public Site", pluck="route_prefix"), *retired]
+	prefixes = [*cast("list[str]", frappe.get_all("Public Site", pluck="route_prefix")), *retired]
 	return blog_routes.site_post_route(route, str(prefix), prefixes)
 
 
@@ -32,7 +39,7 @@ def prefix_post_route(doc: Document, method: str | None = None) -> None:
 	category = cast("str | None", doc.get("blog_category"))
 	if not category:
 		return
-	doc.route = post_route(cast("str", doc.get("route") or ""), category)
+	cast("_BlogPost", doc).route = post_route(cast("str", doc.get("route") or ""), category)
 
 
 def reroute_posts(category: str, old_prefix: str) -> None:

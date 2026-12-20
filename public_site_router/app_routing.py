@@ -134,7 +134,7 @@ def is_safe_relative_path(value: str | None) -> bool:
 
 def safe_next_path(value: str | None, app_route: str) -> str:
 	"""``value`` when it is a same-host relative path, else the app's own route."""
-	return value if is_safe_relative_path(value) else f"/{app_route}"
+	return cast("str", value) if is_safe_relative_path(value) else f"/{app_route}"
 
 
 def path_with_query(path: str, query: str) -> str:

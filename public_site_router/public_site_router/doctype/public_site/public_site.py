@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import re
+from typing import cast
 
 import frappe
 from frappe import _
@@ -102,7 +103,7 @@ class PublicSite(Document):
 		site_languages.validate_languages(self)
 		self.home_route = self.home_route.strip("/")
 		for field in ("not_found_route", "privacy_route", "timesheet_approval_route"):
-			route = (self.get(field) or "").strip().strip("/")
+			route = (cast("str | None", self.get(field)) or "").strip().strip("/")
 			if route and not ROUTE_PATTERN.match(route):
 				frappe.throw(
 					_("{0} must be a route of lowercase letters, digits, dashes and slashes.").format(
@@ -128,7 +129,7 @@ class PublicSite(Document):
 		# The site's editors lose the Company User Permission it granted, unless another site of theirs needs it.
 		site_editor_companies.sync_site(self)
 
-	def after_rename(self, old_name, new_name, merge=False) -> None:
+	def after_rename(self, old_name: str, new_name: str, merge: bool = False) -> None:
 		# The site map and rendered pages (og:site_name) name the site; Frappe updates links to it.
 		clear_site_map()
 		clear_website_cache()
@@ -160,7 +161,7 @@ class PublicSite(Document):
 				frappe.throw(_("{0}, {1}").format(self.meta.get_label(fieldname), error))
 
 	def validate_editors(self) -> None:
-		seen = set()
+		seen: set[str] = set()
 		for row in self.editors:
 			if row.user in seen:
 				frappe.throw(_("{0} is listed twice under Editors.").format(row.user))

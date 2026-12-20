@@ -26,7 +26,7 @@ VERIFY_TIMEOUT_SECONDS = 10
 LEAD_UTM_FIELDS = {tag: f"cmc_utm_{tag}" for tag in analytics.LEAD_UTM_FIELDS}
 
 
-def update_website_context(context: MutableMapping[str, str | None]) -> None:
+def update_website_context(context: MutableMapping[str, object]) -> None:
 	"""update_website_context hook: the Turnstile script and widget loader on a protected site's pages, its Not Found
 	page included (the Contact popover in its footer was refused with 403 for want of a token, 2026-11-13)."""
 	page = page_site_or_not_found(context)
@@ -79,7 +79,7 @@ def accept(web_form, data, *args, **kwargs):
 		frappe.flags.psr_lead_utm = analytics.lead_utm(
 			frappe.form_dict, frappe.request.headers.get("Referer")
 		)
-	return frappe_accept(web_form, data)
+	return frappe_accept(cast("str", web_form), cast("str | Mapping[str, object]", data))
 
 
 def lead_before_insert(doc: Document, method: str | None = None) -> None:
@@ -87,7 +87,7 @@ def lead_before_insert(doc: Document, method: str | None = None) -> None:
 	(``accept`` read them) in crm_multi_company's cmc_utm_* fields, where those fields exist. This app never imports
 	crm_multi_company. Its own before_insert fills only the fields still empty (from the visitor's first tagged Web
 	Page View), so what the form posted wins whichever hook runs first."""
-	tags = frappe.flags.get("psr_lead_utm") or {}
+	tags = cast("dict[str, str]", frappe.flags.get("psr_lead_utm") or {})
 	if not tags:
 		return
 	meta = frappe.get_meta(doc.doctype)

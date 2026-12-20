@@ -21,7 +21,7 @@ LOG_ENDPOINT = "/api/method/public_site_router.site_analytics.log_view"
 # One beacon per page load; generous for a person, tight for a script.
 VIEWS_PER_MINUTE = 60
 SECONDS_PER_MINUTE = 60
-WEB_PAGE_VIEW_FIELDS = {
+WEB_PAGE_VIEW_FIELDS: dict[str | tuple[str, ...], list[dict[str, object]]] = {
 	"Web Page View": [
 		{
 			"fieldname": "public_site",
@@ -48,7 +48,7 @@ def privacy_url(site: PublicSite) -> str:
 	return f"/{route}" if route else ""
 
 
-def update_website_context(context: MutableMapping[str, str | None]) -> None:
+def update_website_context(context: MutableMapping[str, object]) -> None:
 	"""update_website_context hook: the request's site's analytics snippets on its pages."""
 	page = page_site(context)
 	if not page:
@@ -87,14 +87,16 @@ def log_view(
 		{
 			"path": path,
 			"public_site": site.name,
-			"referrer": analytics.clean_referrer(referrer),
+			"referrer": analytics.clean_referrer(cast("str | None", referrer)),
 			"time_zone": user_tz,
 			"user_agent": frappe.request.headers.get("User-Agent"),
 			"source": source,
-			"medium": (medium or "").lower(),
+			"medium": (cast("str | None", medium) or "").lower(),
 			"campaign": campaign,
 			"content": content,
-			"visitor_id": analytics.clean_visitor_id(visitor_id) if site.get("visitor_ids") else None,
+			"visitor_id": analytics.clean_visitor_id(cast("str | None", visitor_id))
+			if site.get("visitor_ids")
+			else None,
 		}
 	)
 	view.deferred_insert()

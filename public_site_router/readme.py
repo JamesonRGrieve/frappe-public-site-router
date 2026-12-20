@@ -8,6 +8,7 @@ import hashlib
 import hmac
 import posixpath
 import re
+from typing import cast
 
 # Only this forge is read: a README is fetched over https from a public repository's main branch.
 FORGE = "https://git.zephyrex.dev/"
@@ -91,15 +92,18 @@ def signature_valid(secret: str, body: bytes, signature: str | None) -> bool:
 	return hmac.compare_digest(expected, signature.strip().lower())
 
 
-def pushed_repo(payload: dict) -> str | None:
+def pushed_repo(payload: object) -> str | None:
 	"""The repository a Forgejo push event is for (as ``repo_base``), or None when it is not a push to main or
 	names no repository on the forge."""
-	if not isinstance(payload, dict) or payload.get("ref") != f"refs/heads/{BRANCH}":
+	if (
+		not isinstance(payload, dict)
+		or cast("dict[str, object]", payload).get("ref") != f"refs/heads/{BRANCH}"
+	):
 		return None
-	repository = payload.get("repository")
+	repository = cast("dict[str, object]", payload).get("repository")
 	if not isinstance(repository, dict):
 		return None
 	try:
-		return repo_base(repository.get("html_url") or "")
+		return repo_base(cast("dict[str, str | None]", repository).get("html_url") or "")
 	except ValueError:
 		return None

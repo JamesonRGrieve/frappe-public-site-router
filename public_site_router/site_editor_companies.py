@@ -16,6 +16,7 @@ their permissions change at the next save of one of their sites."""
 from __future__ import annotations
 
 from collections.abc import Iterable
+from typing import Protocol, cast
 
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
@@ -25,7 +26,7 @@ from public_site_router import editor_scope as es
 
 USER_PERMISSION = "User Permission"
 MARKER = "psr_site_editor"
-USER_PERMISSION_FIELDS = {
+USER_PERMISSION_FIELDS: dict[str | tuple[str, ...], list[dict[str, object]]] = {
 	"User Permission": [
 		{
 			"fieldname": "psr_site_editor",
@@ -41,6 +42,29 @@ USER_PERMISSION_FIELDS = {
 }
 
 
+class _Editor(Protocol):
+	"""A Public Site Editor row, as ``site_users`` reads it."""
+
+	user: str | None
+
+
+class _EditorRow(Protocol):
+	"""A Public Site Editor row of the ``wanted_pairs`` query."""
+
+	user: str
+	parent: str
+
+
+class _HeldRow(Protocol):
+	"""A User Permission row of the ``sync`` query."""
+
+	name: str
+	user: str
+	for_value: str
+
+	def get(self, key: str, /) -> object: ...
+
+
 def ensure_custom_fields() -> None:
 	"""after_migrate hook: the marker on User Permission (idempotent)."""
 	create_custom_fields(USER_PERMISSION_FIELDS, update=True)
@@ -49,7 +73,10 @@ def ensure_custom_fields() -> None:
 def site_users(site: Document) -> set[str]:
 	"""Everyone on the site's Editors table now or before this save."""
 	before = site.get_doc_before_save()
-	rows = [*(site.get("editors") or []), *((before.get("editors") or []) if before else [])]
+	rows = [
+		*cast("list[_Editor]", site.get("editors") or []),
+		*cast("list[_Editor]", (before.get("editors") or []) if before else []),
+	]
 	return {row.user for row in rows if row.user}
 
 
@@ -60,17 +87,23 @@ def sync_site(site: Document, method: str | None = None) -> None:
 
 def wanted_pairs(users: Iterable[str]) -> set[editor_companies.Pair]:
 	users = list(users)
-	rows = frappe.get_all(
-		"Public Site Editor",
-		filters={"user": ["in", users], "parenttype": "Public Site"},
-		fields=["user", "parent"],
+	rows = cast(
+		"list[_EditorRow]",
+		frappe.get_all(
+			"Public Site Editor",
+			filters={"user": ["in", users], "parenttype": "Public Site"},
+			fields=["user", "parent"],
+		),
 	)
 	companies = dict(
-		frappe.get_all(
-			"Public Site",
-			filters={"name": ["in", [row.parent for row in rows] or [""]]},
-			fields=["name", "company"],
-			as_list=True,
+		cast(
+			"list[tuple[str, str]]",
+			frappe.get_all(
+				"Public Site",
+				filters={"name": ["in", [row.parent for row in rows] or [""]]},
+				fields=["name", "company"],
+				as_list=True,
+			),
 		)
 	)
 	scoped = {user for user in users if es.is_scoped(frappe.get_roles(user))}
@@ -84,10 +117,13 @@ def sync(users: Iterable[str]) -> None:
 	users = sorted(set(users) - {"Administrator", "Guest"})
 	if not users or not frappe.db.has_column(USER_PERMISSION, MARKER):
 		return
-	held = frappe.get_all(
-		USER_PERMISSION,
-		filters={"user": ["in", users], "allow": "Company"},
-		fields=["name", "user", "for_value", MARKER],
+	held = cast(
+		"list[_HeldRow]",
+		frappe.get_all(
+			USER_PERMISSION,
+			filters={"user": ["in", users], "allow": "Company"},
+			fields=["name", "user", "for_value", MARKER],
+		),
 	)
 	granted = {(row.user, row.for_value): row.name for row in held if row.get(MARKER)}
 	by_hand = [(row.user, row.for_value) for row in held if not row.get(MARKER)]

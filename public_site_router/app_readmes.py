@@ -12,7 +12,7 @@ the Jinja method ``app_readme()``, which reads the route's ``app``; an unknown o
 is a 404, so a missing README never shows an error page and an unknown name never triggers a fetch."""
 
 import json
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Protocol, cast
 
 import requests
 
@@ -36,6 +36,21 @@ SECRET_KEY = "app_readme_webhook_secret"
 FIELDS = ["name", "title", "tagline", "repo_url", "html", "fetched_at"]
 
 
+class _FetchRow(Protocol):
+	"""What ``refresh`` reads of an App Readme."""
+
+	repo_url: str
+	etag: str | None
+	html: str | None
+
+
+class _RepoRow(Protocol):
+	"""What ``forgejo_push`` reads of an App Readme."""
+
+	name: str
+	repo_url: str
+
+
 def render(markdown: str, base: str) -> str:
 	"""The README as the page shows it: Frappe's markdown, sanitised, without its leading title, links absolute."""
 	html = sanitize_html(frappe.utils.md_to_html(markdown) or "", always_sanitize=True)
@@ -55,7 +70,9 @@ def _read_capped(response: requests.Response) -> bytes | None:
 def refresh(name: str) -> str:
 	"""Fetch one App Readme's README and store the render; returns "updated", "unchanged" or "failed". Only a good
 	fetch replaces the stored render."""
-	row = frappe.db.get_value(DOCTYPE, name, ["repo_url", "etag", "html"], as_dict=True)
+	row = cast(
+		"_FetchRow | None", frappe.db.get_value(DOCTYPE, name, ["repo_url", "etag", "html"], as_dict=True)
+	)
 	if not row:
 		return "failed"
 	values: dict[str, FieldValue] = {"last_attempt": now_datetime()}
@@ -118,7 +135,7 @@ def queue_refresh(name: str) -> None:
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 @rate_limit(limit=WEBHOOK_PER_MINUTE, seconds=SECONDS_PER_MINUTE)
-def forgejo_push():
+def forgejo_push() -> dict[str, list[str]]:
 	"""Forgejo's push webhook: a signed push to main of a repository with an enabled App Readme queues its refetch.
 	Writes nothing itself; anything unsigned is refused, anything else is ignored."""
 	body = frappe.request.get_data() or b""
@@ -134,11 +151,10 @@ def forgejo_push():
 	base = readme.pushed_repo(payload)
 	if not base:
 		return {"queued": []}
-	names = [
-		row.name
-		for row in frappe.get_all(DOCTYPE, filters={"enabled": 1}, fields=["name", "repo_url"])
-		if _same_repo(row.repo_url, base)
-	]
+	rows = cast(
+		"list[_RepoRow]", frappe.get_all(DOCTYPE, filters={"enabled": 1}, fields=["name", "repo_url"])
+	)
+	names = [row.name for row in rows if _same_repo(row.repo_url, base)]
 	for name in names:
 		queue_refresh(name)
 	return {"queued": names}
@@ -151,7 +167,7 @@ def _same_repo(url: str, base: str) -> bool:
 		return False
 
 
-def app_readme() -> dict:
+def app_readme() -> frappe._dict[str, FieldValue | None]:
 	"""Jinja method for the app page's body: the App Readme named by the route's ``app`` (title, tagline, repo_url,
 	html). Raises PageDoesNotExistError (a 404) for an unknown, disabled or never-fetched app."""
 	name = (frappe.form_dict.get("app") or "").strip()
@@ -164,14 +180,14 @@ def app_readme() -> dict:
 	return row
 
 
-def update_website_context(context) -> None:
+def update_website_context(context: frappe._dict[str, object]) -> None:
 	"""The app page's title and description are the app's own (Builder's page title is the same for every app)."""
 	row = getattr(frappe.local, "app_readme", None)
 	if not row:
 		return
 	description = row.tagline or row.title
 	context.title = row.title
-	metatags = context.get("metatags") or {}
+	metatags = cast("dict[str, object]", context.get("metatags") or {})
 	metatags.update(title=row.title, description=description)
 	context.metatags = metatags
 	context.meta_description = description

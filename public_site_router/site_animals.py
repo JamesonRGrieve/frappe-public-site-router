@@ -52,7 +52,7 @@ ANIMAL_FIELDS = [
 	"fm_sire",
 	"batch_no",
 ]
-LEAD_FIELDS = {
+LEAD_FIELDS: dict[str | tuple[str, ...], list[dict[str, object]]] = {
 	LEAD: [
 		{
 			"fieldname": ANIMAL_FIELD,

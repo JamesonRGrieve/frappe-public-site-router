@@ -11,7 +11,7 @@ site's content brings its own main landmark), and their head starts with a prelo
 (chrome.hero_preload)."""
 
 from collections.abc import Iterable
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import frappe
 from frappe.website.doctype.website_settings.website_settings import modify_header_footer_items
@@ -30,7 +30,7 @@ PUBLIC_SITE_BASE = "public_site_router/templates/public_site_base.html"
 STANDALONE_WEB_PAGE = "public_site_router/templates/standalone_web_page.html"
 
 
-def update_website_context(context) -> None:
+def update_website_context(context: frappe._dict[str, object]) -> None:
 	"""update_website_context hook: render site-host pages, including their Not Found page, on the base template
 	without Frappe's navbar, and standalone pages without Frappe's website assets. A page that chose its own base
 	template or page template keeps it."""
@@ -43,18 +43,23 @@ def update_website_context(context) -> None:
 	if context.get("base_template_path") not in (None, "", FRAPPE_BASE):
 		return
 	context.base_template_path = PUBLIC_SITE_BASE
-	if chrome.is_standalone(site.get("standalone_pages"), context.get("doctype"), context.get("template")):
+	if chrome.is_standalone(
+		site.get("standalone_pages"),
+		cast("str | None", context.get("doctype")),
+		cast("str | None", context.get("template")),
+	):
 		context.standalone_page = True
 		context.template = STANDALONE_WEB_PAGE
 		if context.get("page_builder_html"):
-			context.page_builder_html = chrome.wrap_main(context.page_builder_html)
-			chrome.prepend_head_html(context, chrome.hero_preload(context.page_builder_html))
+			wrapped = chrome.wrap_main(cast("str", context.page_builder_html))
+			context.page_builder_html = wrapped
+			chrome.prepend_head_html(context, chrome.hero_preload(wrapped))
 		context.web_include_css = []
 		context.web_include_js = []
 		context.web_include_icons = []
 
 
-def site_menu(rows: Iterable[PublicSiteMenuItem]) -> list[frappe._dict]:
+def site_menu(rows: Iterable[PublicSiteMenuItem]) -> list[dict[str, object]]:
 	"""A site's menu rows as Frappe's templates take Website Settings' (top-level items with their ``child_items``),
 	built on copies so the cached Public Site is never changed."""
 	return modify_header_footer_items([row.as_dict() for row in rows])

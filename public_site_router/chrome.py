@@ -113,24 +113,24 @@ def hero_preload(html: str | None) -> str:
 	return out + ' fetchpriority="high">'
 
 
-def prepend_head_html(context: MutableMapping[str, str | None], html: str | None) -> None:
+def prepend_head_html(context: MutableMapping[str, object], html: str | None) -> None:
 	"""Put ``html`` first in a page's head (``head_html``, and ``_head_html`` on a Builder Page), ahead of the router's
 	scripts, for a preload that should start before anything else."""
 	if not html:
 		return
-	context["head_html"] = html + (context.get("head_html") or "")
+	context["head_html"] = html + (cast("str | None", context.get("head_html")) or "")
 	if BUILDER_HEAD_HTML in context:
-		context[BUILDER_HEAD_HTML] = html + (context.get(BUILDER_HEAD_HTML) or "")
+		context[BUILDER_HEAD_HTML] = html + (cast("str | None", context.get(BUILDER_HEAD_HTML)) or "")
 
 
-def add_head_html(context: MutableMapping[str, str | None], html: str | None) -> None:
+def add_head_html(context: MutableMapping[str, object], html: str | None) -> None:
 	"""Append ``html`` (canonical link, favicon, analytics) to a page's head: ``head_html`` for Frappe's templates, and
 	``_head_html`` too on a Builder Page, whose template prints only that."""
 	if not html:
 		return
-	context["head_html"] = (context.get("head_html") or "") + html
+	context["head_html"] = (cast("str | None", context.get("head_html")) or "") + html
 	if BUILDER_HEAD_HTML in context:
-		context[BUILDER_HEAD_HTML] = (context.get(BUILDER_HEAD_HTML) or "") + html
+		context[BUILDER_HEAD_HTML] = (cast("str | None", context.get(BUILDER_HEAD_HTML)) or "") + html
 
 
 def is_standalone(standalone_pages: object, doctype: str | None, own_template: str | None) -> bool:

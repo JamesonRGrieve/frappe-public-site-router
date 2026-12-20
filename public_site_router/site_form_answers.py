@@ -14,7 +14,7 @@ from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
 TABLE_FIELD = "psr_form_answers"
 ANSWER_DOCTYPE = "Site Form Answer"
-CRM_LEAD_FIELDS = {
+CRM_LEAD_FIELDS: dict[str | tuple[str, ...], list[dict[str, object]]] = {
 	"CRM Lead": [
 		{
 			"fieldname": TABLE_FIELD,
@@ -32,7 +32,7 @@ def crm_installed() -> bool:
 	return "crm" in frappe.get_installed_apps()
 
 
-def ensure_custom_fields():
+def ensure_custom_fields() -> bool:
 	"""after_migrate hook: CRM Lead's form-answers table, only on a site with Frappe CRM (idempotent)."""
 	if not crm_installed():
 		return False

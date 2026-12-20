@@ -19,12 +19,16 @@ Users with Website Manager or System Manager are never scoped: every hook return
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any
+from importlib import import_module
+from typing import TYPE_CHECKING, Protocol, cast
 
 import frappe
 from frappe import _
 from public_site_router import editor_scope as es
 from public_site_router import seo
+
+if TYPE_CHECKING:
+	from frappe.model.document import Document
 
 EDITOR_TABLE = "Public Site Editor"
 # Per-request cache of each user's scope (Frappe resets flags for every request).
@@ -45,6 +49,39 @@ ROLE_PERMISSIONS: dict[str, tuple[str, ...]] = {
 PAGE_TEMPLATE_FIELDS = ("blocks", "draft_blocks", "head_html", "body_html", "page_title", "meta_description")
 
 
+class _SiteRow(Protocol):
+	"""A row of the Public Site query for an editor's scope."""
+
+	name: str
+	route_prefix: str
+
+
+class _PageDoc(Protocol):
+	"""What the validate hook reads of a Builder Page."""
+
+	route: str | None
+	owner: str | None
+	canonical_url: str | None
+
+	def get_doc_before_save(self) -> _PageDoc | None: ...
+
+
+class _BuilderApi(Protocol):
+	"""The Builder methods this module forwards to (``builder.api``, which has no type definitions)."""
+
+	def duplicate_page(self, page_name: str) -> object: ...
+	def update_page_folder(self, pages: list[str], folder_name: str) -> None: ...
+	def reorder_client_scripts(self, script_order: list[str]) -> None: ...
+	def sync_component(self, component_id: str) -> None: ...
+	def get_component_data(
+		self, component_name: str, props: dict[str, object] | str | None, script: str | None
+	) -> dict[str, object]: ...
+
+
+def _builder_api() -> _BuilderApi:
+	return cast("_BuilderApi", import_module("builder.api"))
+
+
 # ---- who is scoped ------------------------------------------------------------------------------------------
 
 
@@ -61,11 +98,14 @@ def _load_scope(user: str) -> es.EditorScope | None:
 	if user in ("Administrator", "Guest") or not es.is_scoped(frappe.get_roles(user)):
 		return None
 	names = frappe.get_all(EDITOR_TABLE, filters={"user": user, "parenttype": "Public Site"}, pluck="parent")
-	sites = frappe.get_all(
-		"Public Site",
-		filters={"name": ["in", names or [""]]},
-		fields=["name", "route_prefix"],
-		order_by="name",
+	sites = cast(
+		"list[_SiteRow]",
+		frappe.get_all(
+			"Public Site",
+			filters={"name": ["in", names or [""]]},
+			fields=["name", "route_prefix"],
+			order_by="name",
+		),
 	)
 	return es.EditorScope(tuple(es.SiteRef(s.name, s.route_prefix) for s in sites))
 
@@ -77,26 +117,36 @@ def clear_scope_cache() -> None:
 # ---- per-document permission ----------------------------------------------------------------------------------
 
 
-def _owner(doc: Any) -> str | None:
-	return doc.get("owner") or (frappe.session.user if doc.is_new() else None)
+def _owner(doc: Document) -> str | None:
+	return cast("str | None", doc.get("owner")) or (frappe.session.user if doc.is_new() else None)
 
 
-def page_permission(doc: Any, ptype: str | None = None, user: str | None = None, **_kwargs: Any) -> bool:
+def page_permission(
+	doc: Document, ptype: str | None = None, user: str | None = None, **_kwargs: object
+) -> bool:
 	scope = scope_for(user)
-	return scope is None or scope.page_allowed(doc.get("route"), _owner(doc), user or frappe.session.user)
+	return scope is None or scope.page_allowed(
+		cast("str | None", doc.get("route")), _owner(doc), user or frappe.session.user
+	)
 
 
-def component_permission(doc: Any, ptype: str | None = None, user: str | None = None, **_kwargs: Any) -> bool:
+def component_permission(
+	doc: Document, ptype: str | None = None, user: str | None = None, **_kwargs: object
+) -> bool:
 	scope = scope_for(user)
 	return scope is None or scope.component_allowed(doc.name, _owner(doc), user or frappe.session.user)
 
 
-def pattern_permission(doc: Any, ptype: str | None = None, user: str | None = None, **_kwargs: Any) -> bool:
+def pattern_permission(
+	doc: Document, ptype: str | None = None, user: str | None = None, **_kwargs: object
+) -> bool:
 	scope = scope_for(user)
 	return scope is None or scope.pattern_allowed(doc.name, _owner(doc), user or frappe.session.user)
 
 
-def script_permission(doc: Any, ptype: str | None = None, user: str | None = None, **_kwargs: Any) -> bool:
+def script_permission(
+	doc: Document, ptype: str | None = None, user: str | None = None, **_kwargs: object
+) -> bool:
 	"""A client script the editor created, or one that a page of theirs uses."""
 	user = user or frappe.session.user
 	scope = scope_for(user)
@@ -107,13 +157,17 @@ def script_permission(doc: Any, ptype: str | None = None, user: str | None = Non
 	)
 
 
-def snapshot_permission(doc: Any, ptype: str | None = None, user: str | None = None, **_kwargs: Any) -> bool:
+def snapshot_permission(
+	doc: Document, ptype: str | None = None, user: str | None = None, **_kwargs: object
+) -> bool:
 	scope = scope_for(user)
 	if scope is None:
 		return True
 	if doc.get("reference_doctype") != "Builder Page":
 		return False
-	return frappe.has_permission("Builder Page", "read", doc.get("reference_name"), user=user)
+	return frappe.has_permission(
+		"Builder Page", "read", cast("str | None", doc.get("reference_name")), user=user
+	)
 
 
 # ---- list filters ---------------------------------------------------------------------------------------------
@@ -181,10 +235,12 @@ def snapshot_conditions(user: str | None = None, doctype: str | None = None) -> 
 # ---- saves ----------------------------------------------------------------------------------------------------
 
 
-def _refuse_new_expressions(doc: Any, fields: tuple[str, ...]) -> None:
+def _refuse_new_expressions(doc: Document, fields: tuple[str, ...]) -> None:
 	before = doc.get_doc_before_save()
 	for field in fields:
-		added = es.new_template_expressions(before.get(field) if before else None, doc.get(field))
+		added = es.new_template_expressions(
+			cast("str | None", before.get(field) if before else None), cast("str | None", doc.get(field))
+		)
 		if added:
 			frappe.throw(
 				_(
@@ -194,7 +250,7 @@ def _refuse_new_expressions(doc: Any, fields: tuple[str, ...]) -> None:
 			)
 
 
-def _refuse_changed(doc: Any, field: str, label: str) -> None:
+def _refuse_changed(doc: Document, field: str, label: str) -> None:
 	before = doc.get_doc_before_save()
 	if (doc.get(field) or "") != ((before.get(field) if before else None) or ""):
 		frappe.throw(_("Only a Website Manager can change the {0}.").format(label), frappe.PermissionError)
@@ -205,33 +261,32 @@ def _refuse_outside(allowed: bool) -> None:
 		frappe.throw(_("You can only edit your own site's pages and blocks."), frappe.PermissionError)
 
 
-def _refuse_other_sites_name(doc: Any, scope: es.EditorScope) -> None:
+def _refuse_other_sites_name(doc: Document, scope: es.EditorScope) -> None:
 	if not doc.is_new():
 		return
-	sites = [
-		es.SiteRef(s.name, s.route_prefix)
-		for s in frappe.get_all("Public Site", fields=["name", "route_prefix"])
-	]
+	rows = cast("list[_SiteRow]", frappe.get_all("Public Site", fields=["name", "route_prefix"]))
+	sites = [es.SiteRef(s.name, s.route_prefix) for s in rows]
 	if es.names_of_other_sites(doc.name or "", scope, sites):
 		frappe.throw(_("That name belongs to another site. Choose another name."), frappe.PermissionError)
 
 
-def validate_page(doc: Any, method: str | None = None) -> None:
+def validate_page(doc: Document, method: str | None = None) -> None:
 	user = frappe.session.user
 	scope = scope_for(user)
 	if scope is None:
 		return
-	before = doc.get_doc_before_save()
-	_refuse_outside(scope.page_allowed(doc.route, _owner(doc), user))
+	page = cast("_PageDoc", doc)
+	before = page.get_doc_before_save()
+	_refuse_outside(scope.page_allowed(page.route, _owner(doc), user))
 	if before:
 		_refuse_outside(scope.page_allowed(before.route, before.owner, user))
 	_refuse_changed(doc, "page_data_script", _("page data script"))
 	_refuse_new_expressions(doc, PAGE_TEMPLATE_FIELDS)
-	if doc.canonical_url and doc.canonical_url not in seo.BUILDER_CANONICAL_TEMPLATES:
+	if page.canonical_url and page.canonical_url not in seo.BUILDER_CANONICAL_TEMPLATES:
 		_refuse_new_expressions(doc, ("canonical_url",))
 
 
-def validate_component(doc: Any, method: str | None = None) -> None:
+def validate_component(doc: Document, method: str | None = None) -> None:
 	user = frappe.session.user
 	scope = scope_for(user)
 	if scope is None:
@@ -245,7 +300,7 @@ def validate_component(doc: Any, method: str | None = None) -> None:
 	_refuse_new_expressions(doc, ("block",))
 
 
-def validate_pattern(doc: Any, method: str | None = None) -> None:
+def validate_pattern(doc: Document, method: str | None = None) -> None:
 	user = frappe.session.user
 	scope = scope_for(user)
 	if scope is None:
@@ -274,41 +329,39 @@ def _require(doctype: str, ptype: str, name: str) -> None:
 
 
 @frappe.whitelist()
-def duplicate_page(page_name: str) -> Any:
-	from builder import api
-
+def duplicate_page(page_name: str) -> object:
+	api = _builder_api()
 	_require("Builder Page", "read", page_name)
 	return api.duplicate_page(page_name)
 
 
 @frappe.whitelist()
 def update_page_folder(pages: list[str] | str, folder_name: str) -> None:
-	from builder import api
-
-	pages = frappe.parse_json(pages) if isinstance(pages, str) else pages
-	for page in pages or []:
+	api = _builder_api()
+	page_names = cast("list[str]", frappe.parse_json(pages) if isinstance(pages, str) else pages)
+	for page in page_names or []:
 		_require("Builder Page", "write", page)
-	api.update_page_folder(pages, folder_name)
+	api.update_page_folder(page_names, folder_name)
 
 
 @frappe.whitelist()
 def reorder_client_scripts(script_order: list[str] | str) -> None:
-	from builder import api
-
-	script_order = frappe.parse_json(script_order) if isinstance(script_order, str) else script_order
+	api = _builder_api()
+	row_names = cast(
+		"list[str]", frappe.parse_json(script_order) if isinstance(script_order, str) else script_order
+	)
 	if scope_for() is not None:
-		for row in script_order or []:
-			page = frappe.db.get_value("Builder Page Client Script", row, "parent")
+		for row in row_names or []:
+			page = cast("str", frappe.db.get_value("Builder Page Client Script", row, "parent"))
 			if not page:
 				frappe.throw(_("Unknown client script row {0}.").format(row))
 			_require("Builder Page", "write", page)
-	api.reorder_client_scripts(script_order)
+	api.reorder_client_scripts(row_names)
 
 
 @frappe.whitelist()
 def sync_component(component_id: str) -> None:
-	from builder import api
-
+	api = _builder_api()
 	_require("Builder Component", "write", component_id)
 	api.sync_component(component_id)
 
@@ -316,10 +369,9 @@ def sync_component(component_id: str) -> None:
 @frappe.whitelist()
 def get_component_data(
 	component_name: str, props: dict | str | None = None, script: str | None = None
-) -> dict:
+) -> dict[str, object]:
 	"""A Site Editor may preview a component's stored data script, never run a script of their own."""
-	from builder import api
-
+	api = _builder_api()
 	if scope_for() is not None:
 		frappe.has_permission("Builder Component", "read", component_name, throw=True)
 		stored = frappe.db.get_value("Builder Component", component_name, "component_data_script")
@@ -327,7 +379,7 @@ def get_component_data(
 			frappe.throw(
 				_("Only a Website Manager can run a changed component data script."), frappe.PermissionError
 			)
-	return api.get_component_data(component_name, props, script)
+	return api.get_component_data(component_name, cast("dict[str, object] | str | None", props), script)
 
 
 # ---- the role -------------------------------------------------------------------------------------------------

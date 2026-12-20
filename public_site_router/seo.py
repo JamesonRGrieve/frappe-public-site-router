@@ -14,6 +14,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, datetime
 from html import escape
+from typing import cast
 from urllib.parse import quote, urlsplit, urlunsplit
 from xml.sax.saxutils import escape as xml_escape
 
@@ -163,7 +164,7 @@ def sitemap_entries(
 			continue
 		loc = page_url(host, clean_path(route, route_prefix, home_endpoint))
 		day = _day(modified)
-		if loc not in newest or (day is not None and (newest[loc] is None or day > newest[loc])):
+		if loc not in newest or (day is not None and (newest[loc] is None or day > cast("date", newest[loc]))):
 			newest[loc] = day
 	home = page_url(host, "")
 	return sorted(

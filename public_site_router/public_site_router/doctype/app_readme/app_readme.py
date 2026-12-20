@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+from typing import cast
+
 import frappe
 from frappe import _
 from frappe.model.document import Document
@@ -47,4 +49,4 @@ class AppReadme(Document):
 	def on_update(self) -> None:
 		# A new repository (or a first save) is fetched right away instead of at the next hourly run.
 		if self.enabled and (not self.html or self.has_value_changed("repo_url")):
-			app_readmes.queue_refresh(self.name)
+			app_readmes.queue_refresh(cast("str", self.name))

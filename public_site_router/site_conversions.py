@@ -42,7 +42,7 @@ def lead_after_insert(doc: Document, method: str | None = None) -> None:
 		site = get_request_site()
 		if not site or site.name != doc.get("public_site"):
 			return
-		if not analytics.valid_ga4_id(site.get("ga4_measurement_id") or ""):
+		if not analytics.valid_ga4_id(cast("str", site.get("ga4_measurement_id") or "")):
 			return
 		title = cast("str", frappe.db.get_value("Web Form", web_form, "title") or web_form)
 		value = conversions.append(

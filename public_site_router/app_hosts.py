@@ -19,9 +19,9 @@ from __future__ import annotations
 import hmac
 import json
 import secrets
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Mapping
 from importlib import import_module
-from typing import Any, cast
+from typing import Protocol, cast
 
 import werkzeug.utils
 from werkzeug.exceptions import HTTPException
@@ -44,15 +44,24 @@ HTTP_FORBIDDEN = 403
 GUEST = "Guest"
 
 
+class _AppHostRow(Protocol):
+	"""A row of the enabled App Hosts query in ``get_app_hosts``."""
+
+	host: str
+	app_route: str
+	login_host: str
+	label: str | None
+
+
 def get_app_hosts() -> dict[str, AppHost]:
 	"""``{host: AppHost}`` for every enabled App Host."""
 
-	def build() -> dict[str, dict[str, Any]] | None:
+	def build() -> dict[str, dict[str, str]] | None:
 		# Installed but not yet migrated: no App Hosts rather than failing every request. Not cached.
 		if not frappe.db.table_exists("App Host"):
 			return None
 		rows = cast(
-			"list[Any]",
+			"list[_AppHostRow]",
 			frappe.get_all(
 				"App Host", filters={"enabled": 1}, fields=["host", "app_route", "login_host", "label"]
 			),
@@ -68,7 +77,7 @@ def get_app_hosts() -> dict[str, AppHost]:
 		}
 
 	hosts = (
-		cast("dict[str, dict[str, Any]] | None", frappe.cache.get_value(APP_HOST_MAP_CACHE_KEY, build)) or {}
+		cast("dict[str, dict[str, str]] | None", frappe.cache.get_value(APP_HOST_MAP_CACHE_KEY, build)) or {}
 	)
 	return {host: AppHost(**values) for host, values in hosts.items()}
 
@@ -95,8 +104,7 @@ def redirect(location: str) -> None:
 
 
 def deny() -> None:
-	respond_as_web_page = cast("Callable[..., Any]", frappe.respond_as_web_page)
-	respond_as_web_page(
+	frappe.respond_as_web_page(
 		_("Not Permitted"),
 		_("This sign-in link is invalid or has expired. Open the app again to sign in."),
 		http_status_code=HTTP_FORBIDDEN,
@@ -142,20 +150,20 @@ def token_cache_key(token: str) -> bytes:
 	return cast("bytes", frappe.cache.make_key(f"{HANDOFF_TOKEN_CACHE_PREFIX}{token}"))
 
 
-def store_token(payload: dict[str, Any]) -> str:
+def store_token(payload: dict[str, str]) -> str:
 	"""A new single-use token for ``payload``, expiring in HANDOFF_TOKEN_TTL_SECONDS. Stored in Redis directly (not
 	frappe.cache.set_value, which also keeps the value in this request's local cache)."""
 	token = secrets.token_urlsafe(HANDOFF_TOKEN_BYTES)
-	cast("Any", frappe.cache).set(token_cache_key(token), json.dumps(payload), ex=HANDOFF_TOKEN_TTL_SECONDS)
+	frappe.cache.set(token_cache_key(token), json.dumps(payload), ex=HANDOFF_TOKEN_TTL_SECONDS)
 	return token
 
 
-def take_token(token: str) -> dict[str, Any] | None:
+def take_token(token: str) -> dict[str, str] | None:
 	"""The payload of ``token``, deleted in the same Redis command (GETDEL), so a token works once."""
 	if not token:
 		return None
-	value = cast("Any", frappe.cache).getdel(token_cache_key(token))
-	return cast("dict[str, Any]", json.loads(value)) if value else None
+	value = frappe.cache.getdel(token_cache_key(token))
+	return cast("dict[str, str]", json.loads(cast("str | bytes", value))) if value else None
 
 
 @frappe.whitelist(allow_guest=True, methods=["GET"])
@@ -219,18 +227,21 @@ def request_app_links() -> tuple[dict[str, str], str | None]:
 	return app_routing.app_links(app_hosts, host), app_routing.fallback_host(app_hosts, host)
 
 
-def update_website_context(context: Any) -> None:
+def update_website_context(context: frappe._dict[str, object]) -> None:
 	"""update_website_context hook: on a login or app host, the boot data the desk (``app_data``: apps screen and app
 	switcher) and website pages (``apps_data``) render from links each app with an App Host on that host, and on an
 	app host every other app on the login host."""
-	boot = context.get("boot")
-	links, fallback = request_app_links() if boot else ({}, None)
+	incoming = cast("Mapping[str, object]", context.get("boot"))
+	links, fallback = request_app_links() if incoming else ({}, None)
 	if not links:
 		return
-	boot = frappe._dict(boot)
-	if boot.get("app_data"):
-		boot.app_data = app_routing.rewrite_apps(boot.app_data, "app_route", links, fallback)
-	apps_data = boot.get("apps_data")
+	boot = frappe._dict(incoming)
+	app_data: Iterable[Mapping[str, object]] = cast("Iterable[Mapping[str, object]]", boot.get("app_data"))
+	if app_data:
+		boot.app_data = app_routing.rewrite_apps(app_data, "app_route", links, fallback)
+	apps_data: Mapping[str, Iterable[Mapping[str, object]]] | None = cast(
+		"Mapping[str, Iterable[Mapping[str, object]]] | None", boot.get("apps_data")
+	)
 	if apps_data and apps_data.get("apps"):
 		boot.apps_data = {
 			**apps_data,

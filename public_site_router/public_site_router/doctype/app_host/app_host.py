@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+from typing import cast
+
 import frappe
 from frappe import _
 from frappe.model.document import Document
@@ -9,7 +11,10 @@ from public_site_router.app_routing import normalize_host
 
 def public_site_of(host: str) -> str | None:
 	"""The Public Site that has ``host`` among its domains, if any."""
-	return frappe.db.get_value("Public Site Domain", {"parenttype": "Public Site", "domain": host}, "parent")
+	return cast(
+		"str | None",
+		frappe.db.get_value("Public Site Domain", {"parenttype": "Public Site", "domain": host}, "parent"),
+	)
 
 
 class AppHost(Document):
@@ -38,7 +43,7 @@ class AppHost(Document):
 		self.app_route = app_routing.normalize_app_route(self.app_route)
 		self.label = (self.label or "").strip()
 		for field in ("host", "login_host"):
-			if not app_routing.valid_host(self.get(field)):
+			if not app_routing.valid_host(cast("str", self.get(field))):
 				frappe.throw(
 					_("{0} must be a host name such as crm.example.com (no scheme, port or path).").format(
 						self.meta.get_label(field)
@@ -59,7 +64,7 @@ class AppHost(Document):
 
 	def validate_not_public_site(self) -> None:
 		for field in ("host", "login_host"):
-			site = public_site_of(self.get(field))
+			site = public_site_of(cast("str", self.get(field)))
 			if site:
 				frappe.throw(
 					_("{0} {1} is a domain of Public Site {2}.").format(

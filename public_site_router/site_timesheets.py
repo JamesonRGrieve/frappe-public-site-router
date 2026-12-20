@@ -38,7 +38,7 @@ MAX_KEY = 64
 MAX_NOTE = 2000
 ANSWERS_PER_MINUTE = 10
 SECONDS_PER_MINUTE = 60
-TIMESHEET_FIELDS = {
+TIMESHEET_FIELDS: dict[str | tuple[str, ...], list[dict[str, object]]] = {
 	"Timesheet": [
 		{
 			"fieldname": "psr_client_section",

@@ -31,8 +31,8 @@ site's cached HTML is never served on another site's host."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from typing import TYPE_CHECKING, Any, TypedDict, cast
+from collections.abc import Callable, Mapping
+from typing import TYPE_CHECKING, Protocol, TypedDict, cast
 from urllib.parse import urlsplit, urlunsplit
 
 import frappe
@@ -41,6 +41,8 @@ from public_site_router import analytics, csp, seo, site_languages
 from public_site_router.app_routing import normalize_host
 
 if TYPE_CHECKING:
+	from werkzeug.wrappers import Request, Response
+
 	from public_site_router.public_site_router.doctype.public_site.public_site import PublicSite
 
 SITE_MAP_CACHE_KEY = "public_site_router_site_map"
@@ -103,6 +105,21 @@ PAYMENT_PAGE_SEGMENTS = frozenset(
 STORE_GENERATOR_DOCTYPES = {"Website Item": "published", "Item Group": "show_in_website"}
 
 
+class _SiteRow(Protocol):
+	"""A row of the Public Site query in ``get_site_map``."""
+
+	name: str
+	route_prefix: str
+	enabled: int
+
+
+class _DomainRow(Protocol):
+	"""A row of the Public Site Domain query in ``get_site_map``."""
+
+	parent: str
+	domain: str
+
+
 class SiteMap(TypedDict):
 	hosts: dict[str, str]
 	closed_hosts: dict[str, str]
@@ -118,10 +135,12 @@ def get_site_map() -> SiteMap:
 		# than fail every web request. Not cached, so the map appears once migrate runs.
 		if not frappe.db.table_exists("Public Site"):
 			return None
-		sites = cast("list[Any]", frappe.get_all("Public Site", fields=["name", "route_prefix", "enabled"]))
+		sites = cast(
+			"list[_SiteRow]", frappe.get_all("Public Site", fields=["name", "route_prefix", "enabled"])
+		)
 		enabled = {s.name for s in sites if s.enabled}
 		domains = cast(
-			"list[Any]",
+			"list[_DomainRow]",
 			frappe.get_all(
 				"Public Site Domain", filters={"parenttype": "Public Site"}, fields=["parent", "domain"]
 			),
@@ -155,7 +174,7 @@ def get_request_site() -> PublicSite | None:
 	return cast("PublicSite", frappe.get_cached_doc("Public Site", site)) if site else None
 
 
-def page_site(context: Any) -> tuple[PublicSite, str] | None:
+def page_site(context: Mapping[str, object]) -> tuple[PublicSite, str] | None:
 	"""``(site, endpoint)`` for a page render on a Public Site's host, for update_website_context hooks;
 	None off a site host, on technical pages and on 404s."""
 	site = get_request_site()
@@ -171,7 +190,7 @@ def page_site(context: Any) -> tuple[PublicSite, str] | None:
 	return site, endpoint
 
 
-def page_site_or_not_found(context: Any) -> tuple[PublicSite, str] | None:
+def page_site_or_not_found(context: Mapping[str, object]) -> tuple[PublicSite, str] | None:
 	"""``(site, endpoint)`` like ``page_site``, but also on the site's own Not Found page: it renders the site's header
 	and footer, with their forms (zephyrex.ca's Contact popover), so it needs what makes those forms work."""
 	site = get_request_site()
@@ -233,7 +252,7 @@ def is_store_generator_route(route: str) -> bool:
 
 def is_site_blog_post(site: PublicSite, route: str) -> bool:
 	"""A published Blog Post (blog app) in ``site``'s Blog Category, routed ``route``."""
-	category = site.get("blog_category")
+	category = cast("str | None", site.get("blog_category"))
 	return bool(
 		category
 		and frappe.db.table_exists("Blog Post")
@@ -243,7 +262,7 @@ def is_site_blog_post(site: PublicSite, route: str) -> bool:
 
 def site_home(site: PublicSite) -> str:
 	"""The route ``/`` maps to: a blog site's category listing, else its home page."""
-	category = site.get("blog_category")
+	category = cast("str | None", site.get("blog_category"))
 	if category:
 		return str(frappe.db.get_value("Blog Category", category, "route") or "")
 	return f"{site.route_prefix}/{site.home_route}"
@@ -339,7 +358,7 @@ def resolve_path(path: str) -> str:
 	return resolve_with_other_resolvers(path)
 
 
-def not_found_status(response: Any, request: Any) -> None:
+def not_found_status(response: Response, request: Request) -> None:
 	"""after_request hook: a page this router refused is a 404, not a 200 Not Found page, so search
 	engines drop it instead of indexing a soft 404."""
 	del request
@@ -347,7 +366,7 @@ def not_found_status(response: Any, request: Any) -> None:
 		response.status_code = HTTP_NOT_FOUND
 
 
-def security_headers(response: Any, request: Any) -> None:
+def security_headers(response: Response, request: Request) -> None:
 	"""after_request hook: on a site with Security Headers, every response on its hosts carries HSTS, nosniff, a
 	same-origin frame policy and a referrer policy, unless it already sets them; its Content-Security-Policy (or
 	the Report-Only form) when CSP is switched on; and none of Frappe's script-readable session-info cookies.
@@ -401,7 +420,7 @@ def clean_location(site: PublicSite, location: str) -> str:
 	return urlunsplit(url._replace(path=path))
 
 
-def clean_redirect(response: Any, request: Any) -> None:
+def clean_redirect(response: Response, request: Request) -> None:
 	"""after_request hook: pages that redirect to their own route (a Web Form sends ``/<route>``
 	to ``/<route>/new``) name the prefixed endpoint, which is a 404 on the site's hosts."""
 	del request

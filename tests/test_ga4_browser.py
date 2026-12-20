@@ -63,7 +63,15 @@ Promise.resolve().then(function () { SCENARIO }).then(function () { return new P
 """
 
 
-def run(scenario="", *, stored=None, pending=None, fetch_sets=None, navigator=None, debug=False):
+def run(
+	scenario: str = "",
+	*,
+	stored: str | None = None,
+	pending=None,
+	fetch_sets=None,
+	navigator: dict[str, object] | None = None,
+	debug: bool = False,
+):
 	snippet = analytics.ga4_snippet("G-B30D03ZZWZ", "/privacy", debug=debug)
 	script = snippet.removeprefix("<script>").removesuffix("</script>")
 	config = {
@@ -88,7 +96,7 @@ def events(result):
 	return [(call[1], call[2]) for call in gtag_calls(result, "event")]
 
 
-def lead(form="contact-zephyrex-ca"):
+def lead(form: str = "contact-zephyrex-ca"):
 	return conversions.append(None, conversions.lead_event(form, "Contact"))
 
 
@@ -116,7 +124,9 @@ def test_first_visit_regional_defaults_then_tag_and_banner() -> None:
 		),
 	],
 )
-def test_a_known_answer_updates_consent_before_config_and_hides_the_banner(stored, navigator, expected):
+def test_a_known_answer_updates_consent_before_config_and_hides_the_banner(
+	stored: str | None, navigator: dict[str, object] | None, expected: dict[str, str]
+):
 	result = run(stored=stored, navigator=navigator)
 	layer = result["layer"]
 	update = next(i for i, c in enumerate(layer) if c[:2] == ["consent", "update"])
@@ -127,7 +137,7 @@ def test_a_known_answer_updates_consent_before_config_and_hides_the_banner(store
 
 
 @pytest.mark.parametrize(("choice", "analytics_storage"), [("granted", "granted"), ("denied", "denied")])
-def test_banner_answer_is_stored_applied_and_announced(choice, analytics_storage) -> None:
+def test_banner_answer_is_stored_applied_and_announced(choice: str, analytics_storage: str) -> None:
 	result = run(f"button('{choice}').handlers.click();")
 	assert result["store"][analytics.CONSENT_STORAGE_KEY] == choice
 	assert gtag_calls(result, "consent")[-1][2]["analytics_storage"] == analytics_storage

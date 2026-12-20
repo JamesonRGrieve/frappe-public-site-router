@@ -41,7 +41,7 @@ class TestCleanPath:
 			("zephyrex-ca-home", "zephyrex-ca-home"),
 		],
 	)
-	def test_maps_endpoints_to_their_public_paths(self, endpoint, expected) -> None:
+	def test_maps_endpoints_to_their_public_paths(self, endpoint: str, expected: str) -> None:
 		assert seo.clean_path(endpoint, "zephyrex-ca", "zephyrex-ca/home") == expected
 
 	def test_blog_listing_home(self) -> None:
@@ -102,7 +102,7 @@ class TestBuilderCanonicalUrl:
 			(None, None),
 		],
 	)
-	def test_other_pages_are_left_alone(self, route, current) -> None:
+	def test_other_pages_are_left_alone(self, route: str | None, current: str | None) -> None:
 		assert seo.builder_canonical_url(route, self.PREFIXES, current) is None
 
 	def test_template_names_the_context_keys(self) -> None:
@@ -112,7 +112,7 @@ class TestBuilderCanonicalUrl:
 
 class TestDynamicRoutes:
 	@pytest.mark.parametrize("route", ["project/<name>", "blog/:name", ":id"])
-	def test_dynamic(self, route) -> None:
+	def test_dynamic(self, route: str) -> None:
 		assert seo.is_dynamic_route(route)
 
 	def test_static(self) -> None:
@@ -203,7 +203,7 @@ class TestContentSignal:
 	@pytest.mark.parametrize(
 		"value", ["search=maybe", "ai=yes", "search", "search=yes, search=no", "search=yes\nDisallow: /"]
 	)
-	def test_rejects_anything_else(self, value) -> None:
+	def test_rejects_anything_else(self, value: str) -> None:
 		assert seo.content_signal(value) is None
 
 
@@ -232,7 +232,7 @@ class TestBing:
 		)
 
 	@pytest.mark.parametrize("code", ["", None, "short", "<x>injected</x>", "A" * 65])
-	def test_rejects_anything_but_a_code(self, code) -> None:
+	def test_rejects_anything_but_a_code(self, code: str | None) -> None:
 		assert not seo.valid_bing_code(code)
 		with pytest.raises(ValueError):
 			seo.bing_site_auth_xml(code)
@@ -319,7 +319,7 @@ class TestDynamicRouteMatching:
 			("3shub-ca/storyteller/paint/:code", "3shub-ca/storyteller/paint/T87/"),
 		],
 	)
-	def test_matches(self, route, path) -> None:
+	def test_matches(self, route: str, path: str) -> None:
 		assert seo.matches_dynamic_route(route, path)
 
 	@pytest.mark.parametrize(
@@ -335,5 +335,5 @@ class TestDynamicRouteMatching:
 			("3shub-ca/a.b/<code>", "3shub-ca/aXb/T87"),  # literal parts are matched literally
 		],
 	)
-	def test_does_not_match(self, route, path) -> None:
+	def test_does_not_match(self, route: str, path: str) -> None:
 		assert not seo.matches_dynamic_route(route, path)

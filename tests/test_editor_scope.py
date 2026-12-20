@@ -23,7 +23,7 @@ TWO_SITES = es.EditorScope(
 		(set(), False),
 	],
 )
-def test_only_a_site_editor_without_a_manager_role_is_scoped(roles, scoped) -> None:
+def test_only_a_site_editor_without_a_manager_role_is_scoped(roles: set[str], scoped: bool) -> None:
 	assert es.is_scoped(roles) is scoped
 
 
@@ -43,7 +43,7 @@ def test_only_a_site_editor_without_a_manager_role_is_scoped(roles, scoped) -> N
 		(None, False),
 	],
 )
-def test_route_allowed_only_under_own_and_preview_prefixes(route, allowed) -> None:
+def test_route_allowed_only_under_own_and_preview_prefixes(route: str | None, allowed: bool) -> None:
 	assert SCOPE.route_allowed(route) is allowed
 
 
@@ -101,7 +101,7 @@ def test_patterns_by_site_name_or_owner() -> None:
 		("<p>{ not a template }</p>", "<p>{ not a template } {single}</p>", []),
 	],
 )
-def test_new_template_expressions(before, after, added) -> None:
+def test_new_template_expressions(before: str | None, after: str | None, added: list[str]) -> None:
 	assert es.new_template_expressions(before, after) == sorted(added)
 
 
@@ -141,7 +141,7 @@ def test_an_editor_with_no_sites_lists_only_their_own_drafts() -> None:
 		("pagesx/a", False),
 	],
 )
-def test_draft_routes(route, draft) -> None:
+def test_draft_routes(route: str | None, draft: bool) -> None:
 	assert es.is_draft_route(route) is draft
 
 
@@ -163,7 +163,7 @@ def test_builders_default_route_is_a_draft_only_for_its_creator() -> None:
 		("/editor-example-test/home", None, None),
 	],
 )
-def test_requested_method_by_any_route(path, cmd, method) -> None:
+def test_requested_method_by_any_route(path: str, cmd: str | None, method: str | None) -> None:
 	assert es.requested_method(path, cmd) == method
 
 
@@ -181,7 +181,7 @@ def test_requested_method_by_any_route(path, cmd, method) -> None:
 		(None, False),
 	],
 )
-def test_refused_methods(method, refused) -> None:
+def test_refused_methods(method: str | None, refused: bool) -> None:
 	assert es.refused_method(method) is refused
 
 

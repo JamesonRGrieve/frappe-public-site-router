@@ -1,13 +1,17 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Public Site's save-time checks, each refusing the one bad value it guards against, on a real test site."""
 
+from typing import TYPE_CHECKING, cast
 from unittest.mock import patch
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
+if TYPE_CHECKING:
+	from public_site_router.public_site_router.doctype.public_site.public_site import PublicSite
 
-def unsaved_site(**fields):
+
+def unsaved_site(**fields: object) -> PublicSite:
 	"""A Public Site that would pass every check, with ``fields`` laid over it; never inserted."""
 	values = {
 		"doctype": "Public Site",
@@ -17,7 +21,7 @@ def unsaved_site(**fields):
 		"home_route": "home",
 		"domains": [{"domain": "validation.test"}],
 	}
-	return frappe.get_doc(values | fields)
+	return cast("PublicSite", frappe.get_doc(values | fields))
 
 
 class TestPublicSiteValidation(FrappeTestCase):

@@ -10,6 +10,8 @@ import shutil
 import subprocess
 import sys
 import types
+from collections.abc import Callable
+from typing import Protocol, TypedDict, cast
 
 import pytest
 
@@ -65,7 +67,14 @@ global.fetch = function (u, o) { sent.push([String(u), o && o.body ? o.body.toSt
 """
 
 
-def run(search="", *, stored=None, dnt=False, body="email=a%40b.test"):
+class TrackerResult(TypedDict):
+	store: dict[str, str]
+	sent: list[list[str | None]]
+
+
+def run(
+	search: str = "", *, stored: str | None = None, dnt: bool = False, body: str = "email=a%40b.test"
+) -> TrackerResult:
 	snippet = analytics.view_tracker_snippet("/api/method/log")
 	script = snippet.removeprefix("<script>").removesuffix("</script>")
 	config = {"search": search, "stored": stored, "dnt": dnt}
@@ -75,8 +84,10 @@ def run(search="", *, stored=None, dnt=False, body="email=a%40b.test"):
 		"fetch('/api/method/other', {method: 'POST', body: new URLSearchParams('a=1')});\n"
 		"console.log(JSON.stringify({store: store, sent: sent}));"
 	)
-	out = subprocess.run([NODE, "-e", source], capture_output=True, text=True, timeout=30, check=True)
-	return json.loads(out.stdout)
+	out = subprocess.run(
+		[cast("str", NODE), "-e", source], capture_output=True, text=True, timeout=30, check=True
+	)
+	return cast("TrackerResult", json.loads(out.stdout))
 
 
 @pytest.mark.skipif(NODE is None, reason="node not installed")
@@ -112,18 +123,56 @@ class TestTrackerInNode:
 		assert result["sent"][0][1] == "email=a%40b.test"
 
 
+class Lead(dict[str, object]):
+	doctype = "CRM Lead"
+
+	def set(self, field: str, value: object) -> None:
+		self[field] = value
+
+
+class FakeFrappe(types.ModuleType):
+	whitelist: Callable[..., Callable[[Callable[..., object]], Callable[..., object]]]
+	_: Callable[[str], str]
+	form_dict: dict[str, str]
+	flags: types.SimpleNamespace
+	request: types.SimpleNamespace
+	get_meta: Callable[[str], types.SimpleNamespace]
+
+
+class FakeWebForm(types.ModuleType):
+	accept: Callable[[str, str], str]
+
+
+class FakeRouter(types.ModuleType):
+	get_request_site: Callable[[], dict[str, str]]
+	page_site_or_not_found: Callable[[object], None]
+
+
+class FakeChrome(types.ModuleType):
+	add_head_html: Callable[..., None]
+
+
+class SiteFormsModule(Protocol):
+	def accept(self, web_form: str, data: str) -> str: ...
+
+	def lead_before_insert(self, doc: Lead) -> None: ...
+
+
+SiteFormsEnv = tuple[SiteFormsModule, FakeFrappe, set[str]]
+
+
 @pytest.fixture
-def site_forms(monkeypatch):
+def site_forms(monkeypatch: pytest.MonkeyPatch) -> SiteFormsEnv:
 	"""site_forms with a stub frappe: a request on a Public Site's host with a Referer, and CRM Lead's meta."""
-	frappe = types.ModuleType("frappe")
+	frappe = cast("FakeFrappe", types.ModuleType("frappe"))
 	frappe.whitelist = lambda **_kw: lambda fn: fn
 	frappe._ = lambda s: s
 	frappe.form_dict = {}
 	frappe.flags = types.SimpleNamespace(get=lambda k, d=None: getattr(frappe.flags, k, d))
 	frappe.request = types.SimpleNamespace(headers={})
-	fields = set()
+	fields: set[str] = set()
 	frappe.get_meta = lambda _doctype: types.SimpleNamespace(has_field=lambda f: f in fields)
-	web_form = types.ModuleType("frappe.website.doctype.web_form.web_form")
+	web_form = cast("FakeWebForm", types.ModuleType("frappe.website.doctype.web_form.web_form"))
 	web_form.accept = lambda web_form, data: "accepted"
 	modules = {
 		"frappe": frappe,
@@ -132,29 +181,22 @@ def site_forms(monkeypatch):
 		"frappe.website.doctype.web_form": types.ModuleType("frappe.website.doctype.web_form"),
 		"frappe.website.doctype.web_form.web_form": web_form,
 	}
-	router = types.ModuleType("public_site_router.router")
+	router = cast("FakeRouter", types.ModuleType("public_site_router.router"))
 	router.get_request_site = lambda: {"name": "zephyrex"}
 	router.page_site_or_not_found = lambda _context: None
-	chrome = types.ModuleType("public_site_router.chrome")
+	chrome = cast("FakeChrome", types.ModuleType("public_site_router.chrome"))
 	chrome.add_head_html = lambda *_a: None
 	modules["public_site_router.router"] = router
 	modules["public_site_router.chrome"] = chrome
 	for name, mod in modules.items():
 		monkeypatch.setitem(sys.modules, name, mod)
 	monkeypatch.delitem(sys.modules, "public_site_router.site_forms", raising=False)
-	module = importlib.import_module("public_site_router.site_forms")
+	module = cast("SiteFormsModule", importlib.import_module("public_site_router.site_forms"))
 	monkeypatch.setattr(module, "check_submission", lambda _site, _form: None)
 	return module, frappe, fields
 
 
-class Lead(dict):
-	doctype = "CRM Lead"
-
-	def set(self, field, value) -> None:
-		self[field] = value
-
-
-def test_accept_keeps_the_posted_tags_for_the_lead(site_forms) -> None:
+def test_accept_keeps_the_posted_tags_for_the_lead(site_forms: SiteFormsEnv) -> None:
 	module, frappe, _fields = site_forms
 	frappe.form_dict = {"utm_campaign": "spring", "utm_medium": "Email"}
 	frappe.request.headers["Referer"] = "https://www.zephyrex.test/contact?utm_campaign=other"
@@ -162,7 +204,7 @@ def test_accept_keeps_the_posted_tags_for_the_lead(site_forms) -> None:
 	assert frappe.flags.psr_lead_utm == {"campaign": "spring", "medium": "email"}
 
 
-def test_before_insert_sets_only_the_fields_that_exist(site_forms) -> None:
+def test_before_insert_sets_only_the_fields_that_exist(site_forms: SiteFormsEnv) -> None:
 	module, frappe, fields = site_forms
 	fields.update({"cmc_utm_campaign", "cmc_utm_source"})
 	frappe.flags.psr_lead_utm = {"campaign": "spring", "source": "news", "medium": "email"}
@@ -171,7 +213,7 @@ def test_before_insert_sets_only_the_fields_that_exist(site_forms) -> None:
 	assert lead == {"cmc_utm_campaign": "spring", "cmc_utm_source": "news"}
 
 
-def test_before_insert_does_nothing_without_tags(site_forms) -> None:
+def test_before_insert_does_nothing_without_tags(site_forms: SiteFormsEnv) -> None:
 	module, _frappe, fields = site_forms
 	fields.add("cmc_utm_campaign")
 	lead = Lead()

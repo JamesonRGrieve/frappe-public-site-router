@@ -14,13 +14,13 @@ ENDPOINT = "/api/method/public_site_router.site_analytics.log_view"
 
 class TestGa4:
 	@pytest.mark.parametrize("value", ["G-B30D03ZZWZ", "G-6H9MBE4V6L", "G-PRMYMK7L44", "G-L4DRDNYPM4"])
-	def test_valid_ids(self, value) -> None:
+	def test_valid_ids(self, value: str) -> None:
 		assert analytics.valid_ga4_id(value)
 
 	@pytest.mark.parametrize(
 		"value", ["", None, "UA-12345-1", "g-b30d03zzwz", "G-", "G-ABC", 'G-AB"><script>', "G-ABCD EFG"]
 	)
-	def test_invalid_ids(self, value) -> None:
+	def test_invalid_ids(self, value: str | None) -> None:
 		assert not analytics.valid_ga4_id(value)
 
 	def test_snippet_is_the_google_tag_behind_consent(self) -> None:
@@ -156,7 +156,7 @@ class TestMatomo:
 			"https://m.ca/'",
 		],
 	)
-	def test_rejects_non_https_or_odd_urls(self, url) -> None:
+	def test_rejects_non_https_or_odd_urls(self, url: str | None) -> None:
 		assert analytics.matomo_base(url) is None
 
 	def test_site_id_is_numeric(self) -> None:
@@ -227,7 +227,7 @@ class TestVisitorId:
 		)
 
 	@pytest.mark.parametrize("value", [None, "", "short", "g" * 32, "0123456789abcdef" * 3, "<script>" * 4])
-	def test_rejects_anything_else(self, value) -> None:
+	def test_rejects_anything_else(self, value: str | None) -> None:
 		assert analytics.clean_visitor_id(value) is None
 
 

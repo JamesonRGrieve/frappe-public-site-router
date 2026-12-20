@@ -6,7 +6,8 @@ Jinja method (a 404 for unknown, disabled or never-fetched apps) and title/descr
 import hashlib
 import hmac
 import json
-from unittest.mock import patch
+from typing import TYPE_CHECKING, Self, cast
+from unittest.mock import MagicMock, patch
 
 import requests
 from werkzeug.test import EnvironBuilder
@@ -16,6 +17,12 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 from public_site_router import app_readmes
 from public_site_router.tests import schema
+
+if TYPE_CHECKING:
+	from collections.abc import Iterator
+
+	from frappe.database.database import FieldValue
+	from public_site_router.public_site_router.doctype.app_readme.app_readme import AppReadme
 
 
 class TestAppReadmeSchema(schema.SchemaCase):
@@ -31,23 +38,23 @@ README = (
 
 
 class FakeResponse:
-	def __init__(self, status_code=200, text="", etag=None) -> None:
+	def __init__(self, status_code: int = 200, text: str = "", etag: str | None = None) -> None:
 		self.status_code = status_code
 		self._body = text.encode()
-		self.headers = {"ETag": etag} if etag else {}
+		self.headers: dict[str, str] = {"ETag": etag} if etag else {}
 
-	def iter_content(self, chunk_size=1):
+	def iter_content(self, chunk_size: int = 1) -> Iterator[bytes]:
 		for start in range(0, len(self._body), chunk_size):
 			yield self._body[start : start + chunk_size]
 
-	def __enter__(self):
+	def __enter__(self) -> Self:
 		return self
 
-	def __exit__(self, *args):
+	def __exit__(self, *args: object) -> bool:
 		return False
 
 
-def make_readme(enabled=1, **fields):
+def make_readme(enabled: int = 1, **fields: object) -> AppReadme:
 	frappe.db.delete("App Readme", {"name": APP})
 	with patch.object(app_readmes, "queue_refresh"):
 		doc = frappe.get_doc(
@@ -61,14 +68,14 @@ def make_readme(enabled=1, **fields):
 				**fields,
 			}
 		).insert(ignore_permissions=True)
-	return doc
+	return cast("AppReadme", doc)
 
 
-def stored(field):
+def stored(field: str) -> FieldValue | None:
 	return frappe.db.get_value("App Readme", APP, field)
 
 
-def on_post(body: bytes, headers: dict) -> None:
+def on_post(body: bytes, headers: dict[str, str]) -> None:
 	environ = EnvironBuilder(
 		base_url="https://erp.readme.test",
 		path="/api/method/public_site_router.app_readmes.forgejo_push",
@@ -80,7 +87,7 @@ def on_post(body: bytes, headers: dict) -> None:
 	frappe.local.request_ip = "127.0.0.1"
 
 
-def sign(body: bytes, secret=SECRET):
+def sign(body: bytes, secret: str = SECRET) -> str:
 	return hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
 
 
@@ -204,7 +211,13 @@ class TestAppReadme(FrappeTestCase):
 
 	# Webhook
 
-	def push(self, ref="refs/heads/main", repo=REPO, secret=SECRET, signature=None):
+	def push(
+		self,
+		ref: str = "refs/heads/main",
+		repo: str = REPO,
+		secret: str = SECRET,
+		signature: str | None = None,
+	) -> tuple[dict[str, list[str]], MagicMock]:
 		body = json.dumps({"ref": ref, "repository": {"html_url": repo}}).encode()
 		on_post(body, {"X-Forgejo-Signature": signature if signature is not None else sign(body, secret)})
 		with patch.object(app_readmes, "queue_refresh") as queued:
@@ -259,7 +272,7 @@ class TestAppReadme(FrappeTestCase):
 
 	# The page
 
-	def render_page(self, app):
+	def render_page(self, app: str) -> str:
 		frappe.local.form_dict = frappe._dict(app=app)
 		return frappe.render_template("{% set r = app_readme() %}<h1>{{ r.title | e }}</h1>{{ r.html }}", {})
 

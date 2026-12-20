@@ -5,53 +5,81 @@ on a site with GA4 (no bench: Frappe stubbed)."""
 import importlib
 import sys
 import types
+from collections.abc import Callable
+from typing import Protocol, cast
 
 import pytest
 
 from public_site_router import conversions
 
 
-class Site(dict):
+class Site(dict[str, object]):
 	name = "zephyrex.ca"
 
 
-class Lead(dict):
+class Lead(dict[str, object]):
 	pass
 
 
 class Cookies:
 	def __init__(self) -> None:
-		self.set = []
+		self.set: list[tuple[str, str, dict[str, object]]] = []
 
-	def set_cookie(self, key, value, **opts) -> None:
+	def set_cookie(self, key: str, value: str, **opts: object) -> None:
 		self.set.append((key, value, opts))
 
 
+class FakeFrappe(types.ModuleType):
+	local: types.SimpleNamespace
+	form_dict: dict[str, str]
+	db: types.SimpleNamespace
+	log_error: Callable[..., object]
+
+
+class FakeRouter(types.ModuleType):
+	get_request_site: Callable[[], Site | None]
+
+
+class ConversionsModule(Protocol):
+	LOG_TITLE: str
+
+	def lead_after_insert(self, doc: Lead) -> None: ...
+
+
+class Env(Protocol):
+	site: Site | None
+	cookies: Cookies
+	logged: list[dict[str, object]]
+	module: ConversionsModule
+	frappe: FakeFrappe
+	request: types.SimpleNamespace
+
+
 @pytest.fixture
-def env(monkeypatch):
+def env(monkeypatch: pytest.MonkeyPatch) -> Env:
 	state = types.SimpleNamespace(site=Site(ga4_measurement_id="G-B30D03ZZWZ"), cookies=Cookies())
 	request = types.SimpleNamespace(scheme="http", headers={"X-Forwarded-Proto": "https"}, cookies={})
-	frappe = types.ModuleType("frappe")
+	frappe = cast("FakeFrappe", types.ModuleType("frappe"))
 	frappe.local = types.SimpleNamespace(request=request, cookie_manager=state.cookies)
 	frappe.form_dict = {"web_form": "contact-zephyrex-ca"}
 	frappe.db = types.SimpleNamespace(get_value=lambda *_a: "Contact")
 	state.logged = []
 	frappe.log_error = lambda **kw: state.logged.append(kw)
-	router = types.ModuleType("public_site_router.router")
+	router = cast("FakeRouter", types.ModuleType("public_site_router.router"))
 	router.get_request_site = lambda: state.site
 	monkeypatch.setitem(sys.modules, "frappe", frappe)
 	monkeypatch.setitem(sys.modules, "public_site_router.router", router)
 	monkeypatch.delitem(sys.modules, "public_site_router.site_conversions", raising=False)
-	state.module = importlib.import_module("public_site_router.site_conversions")
+	state.module = cast("ConversionsModule", importlib.import_module("public_site_router.site_conversions"))
 	state.frappe, state.request = frappe, request
-	return state
+	return cast("Env", state)
 
 
-def lead(**change):
+def lead(**change: object) -> Lead:
 	return Lead({"public_site": "zephyrex.ca", "source": "Website", "email": "a@b.ca"} | change)
 
 
-def test_a_website_lead_sets_the_cookie(env) -> None:
+def test_a_website_lead_sets_the_cookie(env: Env) -> None:
 	env.module.lead_after_insert(lead())
 	[(key, value, opts)] = env.cookies.set
 	assert key == conversions.PENDING_COOKIE
@@ -59,7 +87,7 @@ def test_a_website_lead_sets_the_cookie(env) -> None:
 	assert opts["httponly"] is False and opts["secure"] is True and opts["samesite"] == "Lax"
 
 
-def test_leads_still_waiting_are_kept(env) -> None:
+def test_leads_still_waiting_are_kept(env: Env) -> None:
 	env.request.cookies[conversions.PENDING_COOKIE] = conversions.append(
 		None, conversions.lead_event("first")
 	)
@@ -72,7 +100,7 @@ def test_leads_still_waiting_are_kept(env) -> None:
 	"case",
 	["no_request", "waitlist", "test_email", "other_source", "other_site", "no_site", "no_ga4"],
 )
-def test_nothing_otherwise(env, case) -> None:
+def test_nothing_otherwise(env: Env, case: str) -> None:
 	doc = lead()
 	if case == "no_request":
 		env.frappe.local.request = None
@@ -86,7 +114,7 @@ def test_nothing_otherwise(env, case) -> None:
 		doc = lead(public_site="3shub.ca")
 	elif case == "no_site":
 		env.site = None
-		sys.modules["public_site_router.router"].get_request_site = lambda: None
+		cast("FakeRouter", sys.modules["public_site_router.router"]).get_request_site = lambda: None
 	elif case == "no_ga4":
 		env.site["ga4_measurement_id"] = ""
 	env.module.lead_after_insert(doc)
@@ -94,8 +122,8 @@ def test_nothing_otherwise(env, case) -> None:
 
 
 @pytest.mark.parametrize("where", ["set_cookie", "site", "title"])
-def test_a_failure_never_fails_the_lead(env, monkeypatch, where) -> None:
-	def boom(*_a, **_k) -> None:
+def test_a_failure_never_fails_the_lead(env: Env, monkeypatch: pytest.MonkeyPatch, where: str) -> None:
+	def boom(*_a: object, **_k: object) -> None:
 		raise TypeError("unexpected keyword argument")
 
 	if where == "set_cookie":

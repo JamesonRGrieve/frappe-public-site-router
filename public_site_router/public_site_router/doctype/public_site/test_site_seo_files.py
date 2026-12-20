@@ -2,6 +2,7 @@
 """A site's llms.txt and BingSiteAuth.xml, the sitemap's store and hook sources, and the after-migrate canonical
 backfill on Builder Pages, against a real test site."""
 
+from typing import TYPE_CHECKING, cast
 from unittest.mock import patch
 
 import frappe
@@ -10,27 +11,31 @@ from public_site_router import seo, site_seo
 from public_site_router.public_site_router.doctype.public_site.test_public_site import make_site, on_host
 from public_site_router.router import clear_site_map
 
+if TYPE_CHECKING:
+	from frappe.database.database import FieldValue
+	from public_site_router.public_site_router.doctype.public_site.public_site import PublicSite
+
 ZX = "_Test Zephyrex Site"
 HOOK = "public_site_router.public_site_router.doctype.public_site.test_site_seo_files.hooked_routes"
 REAL_GET_HOOKS = frappe.get_hooks
 REAL_GET_META = frappe.get_meta
 
 
-def hooked_routes(site):
+def hooked_routes(site: PublicSite) -> list[tuple[str, None]]:
 	"""A ``public_site_sitemap_routes`` hook: one page under the site's prefix and one outside it."""
 	return [(f"{site.route_prefix}/hooked", None), ("elsewhere/page", None)]
 
 
-def with_sitemap_hook(hook, *args, **kwargs):
+def with_sitemap_hook(hook: str, *args: object, **kwargs: object) -> object:
 	return [HOOK] if hook == "public_site_sitemap_routes" else REAL_GET_HOOKS(hook, *args, **kwargs)
 
 
 class MetaWithoutStoreField:
-	def has_field(self, fieldname):
+	def has_field(self, fieldname: str) -> bool:
 		return False
 
 
-def website_item_without_store_field(doctype, *args, **kwargs):
+def website_item_without_store_field(doctype: str, *args: object, **kwargs: object) -> object:
 	return MetaWithoutStoreField() if doctype == "Website Item" else REAL_GET_META(doctype, *args, **kwargs)
 
 
@@ -47,7 +52,7 @@ class TestSiteSeoFiles(FrappeTestCase):
 		frappe.db.rollback()
 		clear_site_map()
 
-	def set(self, **values) -> None:
+	def set(self, **values: object) -> None:
 		self.site.update(values)
 		self.site.save()
 		clear_site_map()
@@ -85,7 +90,7 @@ class TestSiteSeoFiles(FrappeTestCase):
 		self.assertNotIn(("elsewhere/page", None), routes)
 
 	def test_a_store_without_store_scoped_items_lists_none(self) -> None:
-		site = frappe.get_doc("Public Site", ZX)
+		site = cast("PublicSite", frappe.get_doc("Public Site", ZX))
 		site.webshop_store = "_Test Any Store"
 		with (
 			patch.object(frappe, "get_meta", side_effect=website_item_without_store_field),
@@ -109,15 +114,15 @@ class TestBuilderCanonicalBackfill(FrappeTestCase):
 		clear_site_map()
 
 	@staticmethod
-	def page(route):
+	def page(route: str) -> str:
 		page = frappe.get_doc(
 			{"doctype": "Builder Page", "page_title": route, "route": route, "blocks": "[]"}
 		).insert()
 		# As a page saved before the router set canonical_url on validate.
 		frappe.db.set_value("Builder Page", page.name, "canonical_url", None, update_modified=False)
-		return page.name
+		return cast("str", page.name)
 
-	def canonical(self, name):
+	def canonical(self, name: str) -> FieldValue | None:
 		return frappe.db.get_value("Builder Page", name, "canonical_url")
 
 	def test_site_pages_get_the_template_and_others_are_left_alone(self) -> None:

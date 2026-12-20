@@ -5,8 +5,8 @@ import pytest
 
 from public_site_router import editor_scope as es
 
-HANNAH = "hannah@thegrieves.ca"
-SCOPE = es.EditorScope((es.SiteRef("Handmade by Hannah", "hannah-thegrieves-ca"),))
+EDITOR = "editor@example.test"
+SCOPE = es.EditorScope((es.SiteRef("Example Shop", "editor-example-test"),))
 TWO_SITES = es.EditorScope(
 	(es.SiteRef("Stifle", "stifle-ca"), es.SiteRef("Stifle Apiary", "apiary-stifle-ca")),
 )
@@ -30,15 +30,15 @@ def test_only_a_site_editor_without_a_manager_role_is_scoped(roles, scoped):
 @pytest.mark.parametrize(
 	("route", "allowed"),
 	[
-		("hannah-thegrieves-ca/home", True),
-		("hannah-thegrieves-ca", True),
-		("hannah-thegrieves-ca-builder/home", True),
-		("/hannah-thegrieves-ca/shop/cups/", True),
+		("editor-example-test/home", True),
+		("editor-example-test", True),
+		("editor-example-test-builder/home", True),
+		("/editor-example-test/shop/cups/", True),
 		("zephyrex-ca/home", False),
 		# a prefix that merely starts the same way is another site
-		("hannah-thegrieves-ca2/home", False),
-		("hannah-thegrieves-cax", False),
-		("hannah-thegrieves-ca-builderx/home", False),
+		("editor-example-test2/home", False),
+		("editor-example-testx", False),
+		("editor-example-test-builderx/home", False),
 		("", False),
 		(None, False),
 	],
@@ -48,15 +48,15 @@ def test_route_allowed_only_under_own_and_preview_prefixes(route, allowed):
 
 
 def test_an_unrouted_page_is_allowed_only_to_its_creator():
-	assert SCOPE.page_allowed(None, HANNAH, HANNAH)
-	assert SCOPE.page_allowed("", HANNAH, HANNAH)
-	assert not SCOPE.page_allowed(None, "jameson@zephyrex.ca", HANNAH)
+	assert SCOPE.page_allowed(None, EDITOR, EDITOR)
+	assert SCOPE.page_allowed("", EDITOR, EDITOR)
+	assert not SCOPE.page_allowed(None, "other@example.test", EDITOR)
 
 
 def test_a_routed_page_follows_its_route_whoever_made_it():
-	# a page Hannah created and moved to another site's route is no longer hers to edit
-	assert not SCOPE.page_allowed("zephyrex-ca/about", HANNAH, HANNAH)
-	assert SCOPE.page_allowed("hannah-thegrieves-ca/about", "jameson@zephyrex.ca", HANNAH)
+	# a page the editor created and moved to another site's route is no longer theirs to edit
+	assert not SCOPE.page_allowed("zephyrex-ca/about", EDITOR, EDITOR)
+	assert SCOPE.page_allowed("editor-example-test/about", "other@example.test", EDITOR)
 
 
 def test_editors_of_several_sites_reach_each():
@@ -68,21 +68,21 @@ def test_editors_of_several_sites_reach_each():
 def test_an_editor_with_no_sites_reaches_nothing():
 	empty = es.EditorScope(())
 	assert not empty.route_allowed("zephyrex-ca/home")
-	assert not empty.component_allowed("zephyrex-ca-header", "x", HANNAH)
+	assert not empty.component_allowed("zephyrex-ca-header", "x", EDITOR)
 
 
 def test_components_by_prefix_or_owner():
-	assert SCOPE.component_allowed("hannah-thegrieves-ca-header", "Administrator", HANNAH)
-	assert SCOPE.component_allowed("a1b2c3", HANNAH, HANNAH)
-	assert not SCOPE.component_allowed("zephyrex-ca-header", "Administrator", HANNAH)
-	assert not SCOPE.component_allowed("hannah-thegrieves-cax-header", "Administrator", HANNAH)
+	assert SCOPE.component_allowed("editor-example-test-header", "Administrator", EDITOR)
+	assert SCOPE.component_allowed("a1b2c3", EDITOR, EDITOR)
+	assert not SCOPE.component_allowed("zephyrex-ca-header", "Administrator", EDITOR)
+	assert not SCOPE.component_allowed("editor-example-testx-header", "Administrator", EDITOR)
 
 
 def test_patterns_by_site_name_or_owner():
-	assert SCOPE.pattern_allowed("Handmade by Hannah · Hero", "Administrator", HANNAH)
-	assert SCOPE.pattern_allowed("My section", HANNAH, HANNAH)
-	assert not SCOPE.pattern_allowed("Zephyrex · Hero", "Administrator", HANNAH)
-	assert not SCOPE.pattern_allowed("Handmade by Hannah Hero", "Administrator", HANNAH)
+	assert SCOPE.pattern_allowed("Example Shop · Hero", "Administrator", EDITOR)
+	assert SCOPE.pattern_allowed("My section", EDITOR, EDITOR)
+	assert not SCOPE.pattern_allowed("Zephyrex · Hero", "Administrator", EDITOR)
+	assert not SCOPE.pattern_allowed("Example Shop Hero", "Administrator", EDITOR)
 
 
 @pytest.mark.parametrize(
@@ -106,11 +106,11 @@ def test_new_template_expressions(before, after, added):
 
 
 def test_page_condition_matches_own_prefixes_and_own_unrouted_pages():
-	sql = es.page_condition(SCOPE, HANNAH, table="p")
-	assert "p.route = 'hannah-thegrieves-ca'" in sql
-	assert "p.route like 'hannah-thegrieves-ca/%'" in sql
-	assert "p.route like 'hannah-thegrieves-ca-builder/%'" in sql
-	assert "p.owner = 'hannah@thegrieves.ca'" in sql
+	sql = es.page_condition(SCOPE, EDITOR, table="p")
+	assert "p.route = 'editor-example-test'" in sql
+	assert "p.route like 'editor-example-test/%'" in sql
+	assert "p.route like 'editor-example-test-builder/%'" in sql
+	assert "p.owner = 'editor@example.test'" in sql
 	assert "zephyrex" not in sql
 
 
@@ -123,10 +123,10 @@ def test_like_patterns_escape_wildcards_and_quotes():
 
 
 def test_an_editor_with_no_sites_lists_only_their_own_drafts():
-	sql = es.page_condition(es.EditorScope(()), HANNAH, table="p")
+	sql = es.page_condition(es.EditorScope(()), EDITOR, table="p")
 	assert sql == (
 		"(((coalesce(p.route, '') = '' or (p.route like 'pages/%' and p.route not like 'pages/%/%'))"
-		" and p.owner = 'hannah@thegrieves.ca'))"
+		" and p.owner = 'editor@example.test'))"
 	)
 
 
@@ -147,9 +147,9 @@ def test_draft_routes(route, draft):
 
 def test_builders_default_route_is_a_draft_only_for_its_creator():
 	# Builder routes a new or duplicated page to pages/<hash>
-	assert SCOPE.page_allowed("pages/page-1a2b", HANNAH, HANNAH)
-	assert not SCOPE.page_allowed("pages/page-1a2b", "jameson@zephyrex.ca", HANNAH)
-	assert not SCOPE.page_allowed("pages/a/b", HANNAH, HANNAH)
+	assert SCOPE.page_allowed("pages/page-1a2b", EDITOR, EDITOR)
+	assert not SCOPE.page_allowed("pages/page-1a2b", "other@example.test", EDITOR)
+	assert not SCOPE.page_allowed("pages/a/b", EDITOR, EDITOR)
 
 
 @pytest.mark.parametrize(
@@ -160,7 +160,7 @@ def test_builders_default_route_is_a_draft_only_for_its_creator():
 		("/api/v1/method/builder.api.delete_folder/", None, "builder.api.delete_folder"),
 		("/", "builder.ai.api.run", "builder.ai.api.run"),
 		("/api/resource/Builder Page", None, None),
-		("/hannah-thegrieves-ca/home", None, None),
+		("/editor-example-test/home", None, None),
 	],
 )
 def test_requested_method_by_any_route(path, cmd, method):
@@ -189,5 +189,5 @@ def test_new_names_may_not_follow_another_sites_naming():
 	everyone = (*SCOPE.sites, es.SiteRef("Zephyrex", "zephyrex-ca"))
 	assert es.names_of_other_sites("zephyrex-ca-header", SCOPE, everyone)
 	assert es.names_of_other_sites("Zephyrex · Hero", SCOPE, everyone)
-	assert not es.names_of_other_sites("hannah-thegrieves-ca-header", SCOPE, everyone)
+	assert not es.names_of_other_sites("editor-example-test-header", SCOPE, everyone)
 	assert not es.names_of_other_sites("a1b2c3", SCOPE, everyone)

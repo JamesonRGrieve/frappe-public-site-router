@@ -15,7 +15,7 @@ The page is a Builder Page (or Web Page) whose HTML calls the Jinja method ``sit
 
 from __future__ import annotations
 
-from typing import Any, cast
+from typing import TypedDict, cast
 from urllib.parse import quote
 
 import frappe
@@ -66,7 +66,15 @@ def customers_of(user: str) -> list[str]:
 	return sorted({cstr(link) for link in links if link})
 
 
-def site_tenancies() -> dict[str, Any]:
+class Answer(TypedDict):
+	"""What the tenant portal page shows."""
+
+	signed_in: bool
+	login_url: str
+	tenancies: list[dict[str, object]]
+
+
+def site_tenancies() -> Answer:
 	"""Jinja method: ``{"signed_in", "login_url", "tenancies"}`` for the site's tenant portal page. Each
 	tenancy is a submitted Rental Agreement of the user's customers with the site's company, newest first,
 	with whatever the ``public_site_tenancy_details`` hook adds.
@@ -76,7 +84,7 @@ def site_tenancies() -> dict[str, Any]:
 	company = _company()
 	path = "/" + cstr(getattr(frappe.local, "path", "")).strip("/")
 	login_url = f"/login?redirect-to={quote(path)}"
-	answer: dict[str, Any] = {"signed_in": False, "login_url": login_url, "tenancies": []}
+	answer: Answer = {"signed_in": False, "login_url": login_url, "tenancies": []}
 	user = frappe.session.user
 	if user == "Guest":
 		return answer
@@ -91,7 +99,7 @@ def site_tenancies() -> dict[str, Any]:
 		order_by="starts_on desc",
 	)
 	details = [frappe.get_attr(dotted) for dotted in cast("list[str]", frappe.get_hooks(HOOK))]
-	tenancies: list[dict[str, Any]] = []
+	tenancies: list[dict[str, object]] = []
 	for row in rows:
 		tenancy = dict(row)
 		for detail in details:

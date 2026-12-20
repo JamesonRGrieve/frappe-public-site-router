@@ -30,7 +30,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from importlib import import_module
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, cast
 
 import frappe
 from frappe import _
@@ -97,7 +97,7 @@ TRANSLATION_FIELDS = {
 def ensure_custom_fields() -> None:
 	"""after_migrate hook: the translation fields on Web Page, and on Blog Post where the blog app is (idempotent)."""
 	create_custom_fields = cast(
-		"Callable[..., Any]",
+		"Callable[..., object]",
 		import_module("frappe.custom.doctype.custom_field.custom_field").create_custom_fields,
 	)
 	present = {

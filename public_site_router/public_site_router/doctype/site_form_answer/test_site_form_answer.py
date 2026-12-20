@@ -122,7 +122,7 @@ class TestGuestSubmission(FrappeTestCase):
 
 	def submit(self, form: str, data: dict[str, object]) -> Document:
 		frappe.set_user("Guest")
-		return site_forms.accept(form, json.dumps(data))
+		return cast("Document", site_forms.accept(form, json.dumps(data)))
 
 	def saved_rows(self, name: str) -> list[dict[str, object]]:
 		frappe.set_user("Administrator")

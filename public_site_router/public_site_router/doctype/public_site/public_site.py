@@ -129,7 +129,7 @@ class PublicSite(Document):
 		# The site's editors lose the Company User Permission it granted, unless another site of theirs needs it.
 		site_editor_companies.sync_site(self)
 
-	def after_rename(self, old_name: str, new_name: str, merge: bool = False) -> None:
+	def after_rename(self, _old_name: str, _new_name: str, _merge: bool = False) -> None:
 		# The site map and rendered pages (og:site_name) name the site; Frappe updates links to it.
 		clear_site_map()
 		clear_website_cache()

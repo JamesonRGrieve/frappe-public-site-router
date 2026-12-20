@@ -7,28 +7,15 @@ a site host: dropped for a guest, HttpOnly for a signed-in user on a Standalone 
 import importlib
 import sys
 import types
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from typing import Protocol, cast
 
 import pytest
 
 
-class Headers(dict[str, str]):
-	def keys(self) -> list[str]:
-		return list(super().keys())
-
-	def update(self, other: Mapping[str, str]) -> None:
-		for k, v in other.items():
-			self[k] = v
-
-	def setdefault(self, k: str, v: str) -> None:
-		if k not in self:
-			self[k] = v
-
-
 class Response:
 	def __init__(self) -> None:
-		self.headers = Headers()
+		self.headers: dict[str, str] = {}
 
 
 class Site(dict[str, object]):

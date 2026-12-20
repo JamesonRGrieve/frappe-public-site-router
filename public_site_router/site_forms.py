@@ -67,7 +67,7 @@ def check_submission(site: PublicSite, form_dict: Mapping[str, object]) -> None:
 
 
 @frappe.whitelist(allow_guest=True)
-def accept(web_form, data, *args, **kwargs):
+def accept(web_form: object, data: object, *args: object, **kwargs: object) -> object:
 	"""Frappe's Web Form ``accept``, after the Turnstile check on a protected Public Site's hosts.
 
 	Frappe calls a whitelisted method with the whole ``form_dict`` (``cmd``, the Turnstile token field, …), so this

@@ -71,7 +71,13 @@ def update_website_context(context: MutableMapping[str, object]) -> None:
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 @rate_limit(limit=VIEWS_PER_MINUTE, seconds=SECONDS_PER_MINUTE)
 def log_view(
-	referrer=None, user_tz=None, source=None, medium=None, campaign=None, content=None, visitor_id=None
+	referrer: object = None,
+	user_tz: object = None,
+	source: object = None,
+	medium: object = None,
+	campaign: object = None,
+	content: object = None,
+	visitor_id: object = None,
 ) -> None:
 	"""Record one page view on a public site's host (the tracker's beacon); anything else is ignored. The
 	visitor ID is kept only on a site with visitor IDs on."""

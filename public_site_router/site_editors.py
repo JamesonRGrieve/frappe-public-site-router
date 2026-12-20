@@ -368,7 +368,7 @@ def sync_component(component_id: str) -> None:
 
 @frappe.whitelist()
 def get_component_data(
-	component_name: str, props: dict | str | None = None, script: str | None = None
+	component_name: str, props: dict[object, object] | str | None = None, script: str | None = None
 ) -> dict[str, object]:
 	"""A Site Editor may preview a component's stored data script, never run a script of their own."""
 	api = _builder_api()

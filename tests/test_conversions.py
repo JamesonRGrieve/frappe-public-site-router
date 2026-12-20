@@ -35,7 +35,7 @@ class TestCountsAsLead:
 			{"email": " Someone@EXAMPLE.COM "},
 		],
 	)
-	def test_anything_else_does_not(self, change) -> None:
+	def test_anything_else_does_not(self, change: dict[str, object]) -> None:
 		assert not conversions.counts_as_lead(**(LEAD | change))
 
 	def test_a_lead_without_an_email_still_counts(self) -> None:
@@ -69,7 +69,7 @@ class TestPendingCookie:
 		assert forms == [f"f{i}" for i in range(3, conversions.MAX_PENDING + 3)]
 
 	@pytest.mark.parametrize("value", [None, "", "!!!", "e30", conversions.encode({"e": "generate_lead"})])
-	def test_malformed_values_decode_to_nothing(self, value) -> None:
+	def test_malformed_values_decode_to_nothing(self, value: str | None) -> None:
 		assert conversions.decode(value) == []
 
 	def test_unknown_events_and_odd_params_are_dropped(self) -> None:

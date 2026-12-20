@@ -70,7 +70,7 @@ class TestExtraSources:
 			"img-src 'unsafe-inline' 'x y'",
 		],
 	)
-	def test_refused(self, text) -> None:
+	def test_refused(self, text: str) -> None:
 		with pytest.raises(ValueError):
 			csp.parse_extra(text)
 

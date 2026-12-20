@@ -11,13 +11,13 @@ KEY = "0x4AAAAAAAB1cDeFgHiJkLmN"
 
 class TestSiteKey:
 	@pytest.mark.parametrize("value", [KEY, "1x00000000000000000000AA", "3x00000000000000000000FF"])
-	def test_valid(self, value) -> None:
+	def test_valid(self, value: str) -> None:
 		assert forms.valid_site_key(value)
 
 	@pytest.mark.parametrize(
 		"value", ["", None, "0x", "abc", "0x123", '0x4AAAAAAAB1"><script>', "0x4AAA AAAAB1cDeF"]
 	)
-	def test_invalid(self, value) -> None:
+	def test_invalid(self, value: str | None) -> None:
 		assert not forms.valid_site_key(value)
 
 
@@ -62,7 +62,7 @@ class TestToken:
 		assert forms.token_from({forms.RESPONSE_FIELD: "abc.def"}) == "abc.def"
 
 	@pytest.mark.parametrize("value", [None, "", 5, ["x"], "x" * (forms.TOKEN_MAX + 1)])
-	def test_missing_or_invalid(self, value) -> None:
+	def test_missing_or_invalid(self, value: object) -> None:
 		assert forms.token_from({forms.RESPONSE_FIELD: value}) == ""
 		assert forms.token_from({}) == ""
 
@@ -88,5 +88,5 @@ class TestVerify:
 		assert not forms.verified({"success": True, "hostname": "evil.example"}, {"zephyrex.ca"})
 
 	@pytest.mark.parametrize("result", [{"success": False}, {}, None, {"success": "true"}, []])
-	def test_failures(self, result) -> None:
+	def test_failures(self, result: object) -> None:
 		assert not forms.verified(result, {"zephyrex.ca"})

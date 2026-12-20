@@ -747,7 +747,7 @@ class TestPublicSiteSeo(FrappeTestCase):
 		with self.assertRaises(frappe.PageDoesNotExistError):
 			site_seo.robots_txt()
 
-	def context(self, endpoint, **values):
+	def context(self, endpoint: str, **values: object) -> frappe._dict[str, object]:
 		frappe.local.path = endpoint
 		return frappe._dict({"metatags": frappe._dict(), "head_html": "<meta name=x>"} | values)
 
@@ -928,7 +928,7 @@ class TestPublicSiteChrome(FrappeTestCase):
 		site_chrome.update_website_context(context)
 		self.assertEqual(context.base_template_path, "some_app/templates/own_base.html")
 
-	def render(self, host, path):
+	def render(self, host: str, path: str) -> str:
 		from frappe.website.serve import get_response
 
 		on_host(host)
@@ -965,16 +965,16 @@ class TestPublicSiteAnalytics(FrappeTestCase):
 		frappe.db.rollback()
 		clear_site_map()
 
-	def configure(self, **values) -> None:
+	def configure(self, **values: object) -> None:
 		self.zx.update(values)
 		self.zx.save()
 		clear_site_map()
 
-	def page_head(self, endpoint="zx/home"):
+	def page_head(self, endpoint: str = "zx/home") -> str:
 		frappe.local.path = endpoint
 		context = frappe._dict({"metatags": frappe._dict(), "head_html": ""})
 		site_analytics.update_website_context(context)
-		return context.head_html
+		return cast("str", context.head_html)
 
 	def test_ga4_id_is_validated_and_normalised(self) -> None:
 		self.configure(ga4_measurement_id=" g-b30d03zzwz ")
@@ -1012,7 +1012,7 @@ class TestPublicSiteAnalytics(FrappeTestCase):
 		on_host("zephyrex.test")
 		self.assertEqual(self.page_head("404"), "")
 
-	def beacon(self, host, referer):
+	def beacon(self, host: str, referer: str) -> int:
 		frappe.local.request = Request(
 			EnvironBuilder(
 				base_url=f"https://{host}/", method="POST", headers={"Referer": referer, "User-Agent": "test"}
@@ -1074,7 +1074,7 @@ class TestFormProtectionOnNotFound(FrappeTestCase):
 		self.site.save()
 		clear_site_map()
 
-	def head(self, endpoint, status=None):
+	def head(self, endpoint: str, status: int | None = None) -> str:
 		from public_site_router import site_forms
 
 		on_host("zephyrex.test")
@@ -1084,7 +1084,7 @@ class TestFormProtectionOnNotFound(FrappeTestCase):
 		if status:
 			context.http_status_code = status
 		site_forms.update_website_context(context)
-		return context.head_html
+		return cast("str", context.head_html)
 
 	def test_turnstile_on_a_normal_page(self) -> None:
 		self.assertIn("challenges.cloudflare.com/turnstile", self.head("zx/about"))

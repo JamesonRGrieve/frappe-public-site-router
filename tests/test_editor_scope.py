@@ -23,7 +23,7 @@ TWO_SITES = es.EditorScope(
 		(set(), False),
 	],
 )
-def test_only_a_site_editor_without_a_manager_role_is_scoped(roles, scoped):
+def test_only_a_site_editor_without_a_manager_role_is_scoped(roles, scoped) -> None:
 	assert es.is_scoped(roles) is scoped
 
 
@@ -43,42 +43,42 @@ def test_only_a_site_editor_without_a_manager_role_is_scoped(roles, scoped):
 		(None, False),
 	],
 )
-def test_route_allowed_only_under_own_and_preview_prefixes(route, allowed):
+def test_route_allowed_only_under_own_and_preview_prefixes(route, allowed) -> None:
 	assert SCOPE.route_allowed(route) is allowed
 
 
-def test_an_unrouted_page_is_allowed_only_to_its_creator():
+def test_an_unrouted_page_is_allowed_only_to_its_creator() -> None:
 	assert SCOPE.page_allowed(None, EDITOR, EDITOR)
 	assert SCOPE.page_allowed("", EDITOR, EDITOR)
 	assert not SCOPE.page_allowed(None, "other@example.test", EDITOR)
 
 
-def test_a_routed_page_follows_its_route_whoever_made_it():
+def test_a_routed_page_follows_its_route_whoever_made_it() -> None:
 	# a page the editor created and moved to another site's route is no longer theirs to edit
 	assert not SCOPE.page_allowed("zephyrex-ca/about", EDITOR, EDITOR)
 	assert SCOPE.page_allowed("editor-example-test/about", "other@example.test", EDITOR)
 
 
-def test_editors_of_several_sites_reach_each():
+def test_editors_of_several_sites_reach_each() -> None:
 	assert TWO_SITES.route_allowed("stifle-ca/home")
 	assert TWO_SITES.route_allowed("apiary-stifle-ca-builder/home")
 	assert not TWO_SITES.route_allowed("manufacturing-stifle-ca/home")
 
 
-def test_an_editor_with_no_sites_reaches_nothing():
+def test_an_editor_with_no_sites_reaches_nothing() -> None:
 	empty = es.EditorScope(())
 	assert not empty.route_allowed("zephyrex-ca/home")
 	assert not empty.component_allowed("zephyrex-ca-header", "x", EDITOR)
 
 
-def test_components_by_prefix_or_owner():
+def test_components_by_prefix_or_owner() -> None:
 	assert SCOPE.component_allowed("editor-example-test-header", "Administrator", EDITOR)
 	assert SCOPE.component_allowed("a1b2c3", EDITOR, EDITOR)
 	assert not SCOPE.component_allowed("zephyrex-ca-header", "Administrator", EDITOR)
 	assert not SCOPE.component_allowed("editor-example-testx-header", "Administrator", EDITOR)
 
 
-def test_patterns_by_site_name_or_owner():
+def test_patterns_by_site_name_or_owner() -> None:
 	assert SCOPE.pattern_allowed("Example Shop · Hero", "Administrator", EDITOR)
 	assert SCOPE.pattern_allowed("My section", EDITOR, EDITOR)
 	assert not SCOPE.pattern_allowed("Zephyrex · Hero", "Administrator", EDITOR)
@@ -101,11 +101,11 @@ def test_patterns_by_site_name_or_owner():
 		("<p>{ not a template }</p>", "<p>{ not a template } {single}</p>", []),
 	],
 )
-def test_new_template_expressions(before, after, added):
+def test_new_template_expressions(before, after, added) -> None:
 	assert es.new_template_expressions(before, after) == sorted(added)
 
 
-def test_page_condition_matches_own_prefixes_and_own_unrouted_pages():
+def test_page_condition_matches_own_prefixes_and_own_unrouted_pages() -> None:
 	sql = es.page_condition(SCOPE, EDITOR, table="p")
 	assert "p.route = 'editor-example-test'" in sql
 	assert "p.route like 'editor-example-test/%'" in sql
@@ -114,7 +114,7 @@ def test_page_condition_matches_own_prefixes_and_own_unrouted_pages():
 	assert "zephyrex" not in sql
 
 
-def test_like_patterns_escape_wildcards_and_quotes():
+def test_like_patterns_escape_wildcards_and_quotes() -> None:
 	scope = es.EditorScope((es.SiteRef("O'Brien_%", "a_b"),))
 	# like_escape's backslashes are doubled again inside the SQL string literal
 	assert "like 'a\\\\_b/%'" in es.page_condition(scope, "x")
@@ -122,7 +122,7 @@ def test_like_patterns_escape_wildcards_and_quotes():
 	assert "t.owner = 'o''x'" in es.name_condition([], "o'x", "t")
 
 
-def test_an_editor_with_no_sites_lists_only_their_own_drafts():
+def test_an_editor_with_no_sites_lists_only_their_own_drafts() -> None:
 	sql = es.page_condition(es.EditorScope(()), EDITOR, table="p")
 	assert sql == (
 		"(((coalesce(p.route, '') = '' or (p.route like 'pages/%' and p.route not like 'pages/%/%'))"
@@ -141,11 +141,11 @@ def test_an_editor_with_no_sites_lists_only_their_own_drafts():
 		("pagesx/a", False),
 	],
 )
-def test_draft_routes(route, draft):
+def test_draft_routes(route, draft) -> None:
 	assert es.is_draft_route(route) is draft
 
 
-def test_builders_default_route_is_a_draft_only_for_its_creator():
+def test_builders_default_route_is_a_draft_only_for_its_creator() -> None:
 	# Builder routes a new or duplicated page to pages/<hash>
 	assert SCOPE.page_allowed("pages/page-1a2b", EDITOR, EDITOR)
 	assert not SCOPE.page_allowed("pages/page-1a2b", "other@example.test", EDITOR)
@@ -163,7 +163,7 @@ def test_builders_default_route_is_a_draft_only_for_its_creator():
 		("/editor-example-test/home", None, None),
 	],
 )
-def test_requested_method_by_any_route(path, cmd, method):
+def test_requested_method_by_any_route(path, cmd, method) -> None:
 	assert es.requested_method(path, cmd) == method
 
 
@@ -181,11 +181,11 @@ def test_requested_method_by_any_route(path, cmd, method):
 		(None, False),
 	],
 )
-def test_refused_methods(method, refused):
+def test_refused_methods(method, refused) -> None:
 	assert es.refused_method(method) is refused
 
 
-def test_new_names_may_not_follow_another_sites_naming():
+def test_new_names_may_not_follow_another_sites_naming() -> None:
 	everyone = (*SCOPE.sites, es.SiteRef("Zephyrex", "zephyrex-ca"))
 	assert es.names_of_other_sites("zephyrex-ca-header", SCOPE, everyone)
 	assert es.names_of_other_sites("Zephyrex · Hero", SCOPE, everyone)

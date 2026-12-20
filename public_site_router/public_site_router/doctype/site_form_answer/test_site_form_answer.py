@@ -62,13 +62,13 @@ def make_web_form(list_table: bool, login_required: bool = False) -> str:
 
 
 class TestTableField(FrappeTestCase):
-	def test_the_answer_doctype_is_a_child_table_in_this_module(self):
+	def test_the_answer_doctype_is_a_child_table_in_this_module(self) -> None:
 		meta = frappe.get_meta(site_form_answers.ANSWER_DOCTYPE)
 		self.assertTrue(meta.istable)
 		self.assertEqual(meta.module, "Public Site Router")
 		self.assertEqual([f.fieldname for f in meta.fields], ["question", "answer", "form", "page"])
 
-	def test_without_crm_nothing_is_added(self):
+	def test_without_crm_nothing_is_added(self) -> None:
 		with (
 			patch.object(site_form_answers.frappe, "get_installed_apps", return_value=["frappe", "erpnext"]),
 			patch.object(site_form_answers, "create_custom_fields") as create,
@@ -77,7 +77,7 @@ class TestTableField(FrappeTestCase):
 			self.assertFalse(site_form_answers.ensure_custom_fields())
 		create.assert_not_called()
 
-	def test_with_crm_the_lead_gets_the_table(self):
+	def test_with_crm_the_lead_gets_the_table(self) -> None:
 		with (
 			patch.object(site_form_answers.frappe, "get_installed_apps", return_value=["frappe", "crm"]),
 			patch.object(site_form_answers, "create_custom_fields") as create,
@@ -91,7 +91,7 @@ class TestTableField(FrappeTestCase):
 		self.assertEqual(field["options"], "Site Form Answer")
 		self.assertEqual(field["module"], "Public Site Router")
 
-	def test_the_real_hook_is_a_no_op_on_a_site_without_crm(self):
+	def test_the_real_hook_is_a_no_op_on_a_site_without_crm(self) -> None:
 		self.assertNotIn("crm", frappe.get_installed_apps())
 		self.assertFalse(site_form_answers.ensure_custom_fields())
 		self.assertFalse(frappe.db.exists("Custom Field", f"CRM Lead-{site_form_answers.TABLE_FIELD}"))
@@ -99,23 +99,23 @@ class TestTableField(FrappeTestCase):
 
 class TestGuestSubmission(FrappeTestCase):
 	@classmethod
-	def setUpClass(cls):
+	def setUpClass(cls) -> None:
 		super().setUpClass()
 		field = {**site_form_answers.CRM_LEAD_FIELDS["CRM Lead"][0], "insert_after": "description"}
 		create_custom_fields({"ToDo": [field]}, update=True)
 
 	@classmethod
-	def tearDownClass(cls):
+	def tearDownClass(cls) -> None:
 		frappe.set_user("Administrator")
 		frappe.delete_doc("Custom Field", TODO_FIELD, force=True)
 		frappe.db.commit()
 		super().tearDownClass()
 
-	def setUp(self):
+	def setUp(self) -> None:
 		frappe.set_user("Administrator")
 		on_host(None)
 
-	def tearDown(self):
+	def tearDown(self) -> None:
 		frappe.set_user("Administrator")
 		frappe.db.rollback()
 
@@ -128,17 +128,17 @@ class TestGuestSubmission(FrappeTestCase):
 		rows = frappe.get_doc("ToDo", name).get(site_form_answers.TABLE_FIELD)
 		return [{k: r.get(k) for k in ("question", "answer", "form", "page")} for r in rows]
 
-	def test_a_guest_submission_keeps_every_row(self):
+	def test_a_guest_submission_keeps_every_row(self) -> None:
 		form = make_web_form(list_table=True)
 		doc = self.submit(form, {"description": "lead", site_form_answers.TABLE_FIELD: ROWS})
 		self.assertEqual(self.saved_rows(doc.name), ROWS)
 
-	def test_rows_are_dropped_when_the_form_does_not_list_the_table(self):
+	def test_rows_are_dropped_when_the_form_does_not_list_the_table(self) -> None:
 		form = make_web_form(list_table=False)
 		doc = self.submit(form, {"description": "lead", site_form_answers.TABLE_FIELD: ROWS})
 		self.assertEqual(self.saved_rows(doc.name), [])
 
-	def test_a_login_only_form_refuses_a_guest(self):
+	def test_a_login_only_form_refuses_a_guest(self) -> None:
 		form = make_web_form(list_table=True, login_required=True)
 		with self.assertRaisesRegex(frappe.ValidationError, "login"):
 			self.submit(form, {"description": "lead", site_form_answers.TABLE_FIELD: ROWS})

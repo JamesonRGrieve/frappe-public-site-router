@@ -33,7 +33,7 @@ BROWSER_ACCEPT = "text/html,application/xhtml+xml,*/*;q=0.8"
 USER = "Administrator"
 
 
-def on_request(host, path="/", method="GET", query="", cookies=None, accept=BROWSER_ACCEPT):
+def on_request(host, path="/", method="GET", query="", cookies=None, accept=BROWSER_ACCEPT) -> None:
 	"""Make the current request a real Werkzeug request (as Frappe serves it) with a fresh response and cookie jar."""
 	headers = {"Accept": accept}
 	if cookies:
@@ -49,7 +49,7 @@ def on_request(host, path="/", method="GET", query="", cookies=None, accept=BROW
 	frappe.local.cookie_manager = CookieManager()
 
 
-def as_guest():
+def as_guest() -> None:
 	frappe.local.session = frappe._dict(user="Guest", sid="Guest", data=frappe._dict())
 
 
@@ -72,13 +72,13 @@ def response_location():
 
 
 class TestAppHost(FrappeTestCase):
-	def setUp(self):
+	def setUp(self) -> None:
 		frappe.set_user("Administrator")
 		make_app_host(CRM_HOST, "crm")
 		make_app_host(HR_HOST, "hr")
 		app_hosts.clear_app_host_map()
 
-	def tearDown(self):
+	def tearDown(self) -> None:
 		frappe.set_user("Administrator")
 		for host in (CRM_HOST, HR_HOST, "lms.apphost.test"):
 			if frappe.db.exists("App Host", host):
@@ -107,7 +107,7 @@ class TestAppHost(FrappeTestCase):
 		self.assertEqual(url.path, "/api/method/public_site_router.app_hosts.accept")
 		return sid, parse_qs(url.query)["token"][0]
 
-	def accept_on(self, host, token, state=STATE):
+	def accept_on(self, host, token, state=STATE) -> None:
 		on_request(
 			host,
 			"/api/method/public_site_router.app_hosts.accept",
@@ -117,7 +117,7 @@ class TestAppHost(FrappeTestCase):
 		as_guest()
 		app_hosts.accept(token=token)
 
-	def assert_denied(self):
+	def assert_denied(self) -> None:
 		self.assertEqual(frappe.local.response.get("type"), "page")
 		self.assertEqual(frappe.local.response.get("http_status_code"), app_hosts.HTTP_FORBIDDEN)
 		issued = frappe.local.cookie_manager.cookies.get("sid", {}).get("value")
@@ -128,37 +128,37 @@ class TestAppHost(FrappeTestCase):
 
 	# Validation
 
-	def test_host_and_route_are_normalised(self):
+	def test_host_and_route_are_normalised(self) -> None:
 		doc = make_app_host("LMS.AppHost.test:443", "/LMS/", login_host="ERP.apphost.test")
 		self.assertEqual(
 			(doc.name, doc.host, doc.app_route, doc.login_host),
 			("lms.apphost.test", "lms.apphost.test", "lms", "erp.apphost.test"),
 		)
 
-	def test_reserved_or_nested_route_rejected(self):
+	def test_reserved_or_nested_route_rejected(self) -> None:
 		for route in ("api", "assets", "desk", "crm/leads"):
 			with self.assertRaises(frappe.ValidationError):
 				make_app_host("lms.apphost.test", route)
 
-	def test_login_host_must_differ(self):
+	def test_login_host_must_differ(self) -> None:
 		with self.assertRaises(frappe.ValidationError):
 			make_app_host("lms.apphost.test", "lms", login_host="lms.apphost.test")
 
-	def test_host_with_path_rejected(self):
+	def test_host_with_path_rejected(self) -> None:
 		with self.assertRaises(frappe.ValidationError):
 			make_app_host("lms.apphost.test", "lms", login_host="erp.apphost.test/evil")
 
-	def test_app_route_once_per_login_host(self):
+	def test_app_route_once_per_login_host(self) -> None:
 		with self.assertRaises(frappe.ValidationError):
 			make_app_host("lms.apphost.test", "crm")
 
-	def test_login_host_is_not_an_app_host(self):
+	def test_login_host_is_not_an_app_host(self) -> None:
 		with self.assertRaises(frappe.ValidationError):
 			make_app_host("lms.apphost.test", "lms", login_host=CRM_HOST)
 		with self.assertRaises(frappe.ValidationError):
 			make_app_host(LOGIN_HOST, "lms", login_host="other.apphost.test")
 
-	def test_public_site_domain_and_app_host_exclude_each_other(self):
+	def test_public_site_domain_and_app_host_exclude_each_other(self) -> None:
 		frappe.get_doc(
 			{
 				"doctype": "Public Site",
@@ -191,11 +191,11 @@ class TestAppHost(FrappeTestCase):
 			return redirect.response.headers["Location"]
 		return None
 
-	def test_root_opens_the_app_keeping_the_query(self):
+	def test_root_opens_the_app_keeping_the_query(self) -> None:
 		self.assertEqual(self.before_request(CRM_HOST, "/", query="utm=x"), "/crm?utm=x")
 		self.assertEqual(self.before_request(CRM_HOST, "/", guest=False), "/crm")
 
-	def test_signed_out_app_page_goes_to_the_login_host(self):
+	def test_signed_out_app_page_goes_to_the_login_host(self) -> None:
 		location = urlsplit(self.before_request(CRM_HOST, "/crm/leads", query="view=list"))
 		self.assertEqual((location.scheme, location.netloc), ("https", LOGIN_HOST))
 		self.assertEqual(location.path, "/api/method/public_site_router.app_hosts.handoff")
@@ -207,7 +207,7 @@ class TestAppHost(FrappeTestCase):
 		self.assertTrue(state_cookie["httponly"])
 		self.assertTrue(state_cookie["secure"])
 
-	def test_existing_state_is_kept(self):
+	def test_existing_state_is_kept(self) -> None:
 		on_request(CRM_HOST, "/crm", cookies={app_hosts.STATE_COOKIE: STATE})
 		as_guest()
 		with self.assertRaises(HTTPException) as raised:
@@ -216,7 +216,7 @@ class TestAppHost(FrappeTestCase):
 			parse_qs(urlsplit(raised.exception.response.headers["Location"]).query)["state"], [STATE]
 		)
 
-	def test_everything_else_passes_through(self):
+	def test_everything_else_passes_through(self) -> None:
 		self.assertIsNone(self.before_request(CRM_HOST, "/crm", guest=False))
 		self.assertIsNone(self.before_request(CRM_HOST, "/crm", method="POST"))
 		self.assertIsNone(self.before_request(CRM_HOST, "/crm", accept="application/json"))
@@ -229,14 +229,14 @@ class TestAppHost(FrappeTestCase):
 		self.assertIsNone(self.before_request(LOGIN_HOST, "/"))
 		self.assertIsNone(self.before_request("unrelated.apphost.test", "/crm"))
 
-	def test_disabled_app_host_passes_through(self):
+	def test_disabled_app_host_passes_through(self) -> None:
 		frappe.db.set_value("App Host", CRM_HOST, "enabled", 0)
 		app_hosts.clear_app_host_map()
 		self.assertIsNone(self.before_request(CRM_HOST, "/"))
 
 	# handoff on the login host
 
-	def test_signed_out_handoff_goes_through_the_login_page(self):
+	def test_signed_out_handoff_goes_through_the_login_page(self) -> None:
 		on_request(LOGIN_HOST, "/api/method/public_site_router.app_hosts.handoff")
 		as_guest()
 		app_hosts.handoff(target=CRM_HOST, next="/crm/leads", state=STATE)
@@ -247,7 +247,7 @@ class TestAppHost(FrappeTestCase):
 			[app_routing.handoff_path(CRM_HOST, "/crm/leads", STATE)],
 		)
 
-	def test_handoff_only_on_the_targets_login_host(self):
+	def test_handoff_only_on_the_targets_login_host(self) -> None:
 		self.sid = self.sign_in()
 		for host, target, state in (
 			(CRM_HOST, CRM_HOST, STATE),  # on the app host itself
@@ -259,14 +259,14 @@ class TestAppHost(FrappeTestCase):
 			app_hosts.handoff(target=target, next="/crm", state=state)
 			self.assert_denied()
 
-	def test_handoff_ignores_an_off_host_next(self):
+	def test_handoff_ignores_an_off_host_next(self) -> None:
 		self.sid, token = self.mint_token(next_path="https://evil.test/")
 		self.accept_on(CRM_HOST, token)
 		self.assertEqual(response_location(), "/crm")
 
 	# accept on the app host
 
-	def test_accept_signs_in_on_the_app_host(self):
+	def test_accept_signs_in_on_the_app_host(self) -> None:
 		self.sid, token = self.mint_token()
 		self.accept_on(CRM_HOST, token)
 		self.assertEqual(response_location(), "/crm/leads?view=list")
@@ -293,7 +293,7 @@ class TestAppHost(FrappeTestCase):
 		self.assertIn(app_hosts.STATE_COOKIE, frappe.local.cookie_manager.to_delete)
 		self.assertNotIn("sid", frappe.local.cookie_manager.to_delete)
 
-	def test_cookies_are_host_only(self):
+	def test_cookies_are_host_only(self) -> None:
 		self.sid, token = self.mint_token()
 		self.accept_on(CRM_HOST, token)
 		response = Response()
@@ -303,14 +303,14 @@ class TestAppHost(FrappeTestCase):
 		for header in headers:
 			self.assertNotIn("domain=", header.lower())
 
-	def test_token_works_once(self):
+	def test_token_works_once(self) -> None:
 		self.sid, token = self.mint_token()
 		self.accept_on(CRM_HOST, token)
 		self.assertEqual(frappe.session.user, USER)
 		self.accept_on(CRM_HOST, token)
 		self.assert_denied()
 
-	def test_token_expires(self):
+	def test_token_expires(self) -> None:
 		self.sid, token = self.mint_token()
 		key = app_hosts.token_cache_key(token)
 		self.assertLessEqual(frappe.cache.ttl(key), app_hosts.HANDOFF_TOKEN_TTL_SECONDS)
@@ -319,7 +319,7 @@ class TestAppHost(FrappeTestCase):
 		self.accept_on(CRM_HOST, token)
 		self.assert_denied()
 
-	def test_token_is_bound_to_its_host(self):
+	def test_token_is_bound_to_its_host(self) -> None:
 		self.sid, token = self.mint_token(target=CRM_HOST)
 		self.accept_on(HR_HOST, token)
 		self.assert_denied()
@@ -327,7 +327,7 @@ class TestAppHost(FrappeTestCase):
 		self.accept_on(CRM_HOST, token)
 		self.assert_denied()
 
-	def test_token_needs_the_app_hosts_state(self):
+	def test_token_needs_the_app_hosts_state(self) -> None:
 		self.sid, token = self.mint_token()
 		self.accept_on(CRM_HOST, token, state="T" * 32)
 		self.assert_denied()
@@ -335,14 +335,14 @@ class TestAppHost(FrappeTestCase):
 		self.accept_on(CRM_HOST, token, state=None)
 		self.assert_denied()
 
-	def test_logged_out_session_is_not_resumed(self):
+	def test_logged_out_session_is_not_resumed(self) -> None:
 		self.sid, token = self.mint_token()
 		delete_session(self.sid, user=USER, reason="User Manually Logged Out")
 		self.accept_on(CRM_HOST, token)
 		self.assert_denied()
 		self.assertEqual(frappe.session.user, "Guest")
 
-	def test_unknown_token_denied(self):
+	def test_unknown_token_denied(self) -> None:
 		self.sid = None
 		self.accept_on(CRM_HOST, "not-a-token")
 		self.assert_denied()
@@ -362,7 +362,7 @@ class TestAppHost(FrappeTestCase):
 			},
 		)
 
-	def test_desk_links_apps_on_their_hosts(self):
+	def test_desk_links_apps_on_their_hosts(self) -> None:
 		# on the login host its own apps stay relative; on an app host every app without an App Host links to the
 		# login host (8ac7fe9: app hosts send other apps to the login host)
 		on_login_host = ["https://crm.apphost.test/crm", "/lms", "/desk"]
@@ -381,7 +381,7 @@ class TestAppHost(FrappeTestCase):
 				["https://crm.apphost.test/crm", "https://hr.apphost.test/hr"],
 			)
 
-	def test_other_hosts_keep_frappes_links(self):
+	def test_other_hosts_keep_frappes_links(self) -> None:
 		on_request("unrelated.apphost.test", "/desk")
 		boot = self.boot()
 		context = frappe._dict(boot=boot)
@@ -389,14 +389,14 @@ class TestAppHost(FrappeTestCase):
 		self.assertIs(context.boot, boot)
 		self.assertEqual(context.boot.app_data[0]["app_route"], "/crm")
 
-	def test_boot_without_app_lists_is_left_without_them(self):
+	def test_boot_without_app_lists_is_left_without_them(self) -> None:
 		on_request(LOGIN_HOST, "/desk")
 		context = frappe._dict(boot={"apps_data": {"apps": []}})
 		app_hosts.update_website_context(context)
 		self.assertNotIn("app_data", context.boot)
 		self.assertEqual(context.boot.apps_data, {"apps": []})
 
-	def test_frappes_app_menu_links_apps_on_their_hosts(self):
+	def test_frappes_app_menu_links_apps_on_their_hosts(self) -> None:
 		from unittest.mock import patch
 
 		on_request(LOGIN_HOST, "/crm")
@@ -405,7 +405,7 @@ class TestAppHost(FrappeTestCase):
 			routes = [app["route"] for app in app_hosts.get_apps()]
 		self.assertEqual(routes, ["https://crm.apphost.test/crm", "/lms"])
 
-	def test_builders_app_menu_links_apps_on_their_hosts(self):
+	def test_builders_app_menu_links_apps_on_their_hosts(self) -> None:
 		from unittest.mock import patch
 
 		on_request(HR_HOST, "/builder")
@@ -414,10 +414,10 @@ class TestAppHost(FrappeTestCase):
 			routes = [app["route"] for app in app_hosts.get_builder_apps()]
 		self.assertEqual(routes, ["https://crm.apphost.test/crm", f"https://{LOGIN_HOST}/app"])
 
-	def test_no_token_has_no_payload(self):
+	def test_no_token_has_no_payload(self) -> None:
 		self.assertIsNone(app_hosts.take_token(""))
 
-	def test_no_app_hosts_before_the_table_exists(self):
+	def test_no_app_hosts_before_the_table_exists(self) -> None:
 		from unittest.mock import patch
 
 		app_hosts.clear_app_host_map()

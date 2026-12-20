@@ -28,6 +28,7 @@ from public_site_router.router import (
 from public_site_router.tests import schema
 
 if TYPE_CHECKING:
+	from frappe.database.database import FieldValue
 	from public_site_router.router import PublicSite
 
 ZX = "_Test Zephyrex Site"
@@ -81,7 +82,7 @@ def make_web_page(route: str, title: str) -> None:
 
 
 class TestPublicSiteRouting(FrappeTestCase):
-	def setUp(self):
+	def setUp(self) -> None:
 		frappe.set_user("Administrator")
 		make_site(ZX, "zx", ["zephyrex.test", "www.zephyrex.test"])
 		make_site(HUB, "3sh", ["3shub.test"])
@@ -94,17 +95,17 @@ class TestPublicSiteRouting(FrappeTestCase):
 			make_web_page(route, title)
 		clear_site_map()
 
-	def tearDown(self):
+	def tearDown(self) -> None:
 		on_host(None)
 		frappe.db.rollback()
 		clear_site_map()
 
-	def test_normalize_host(self):
+	def test_normalize_host(self) -> None:
 		self.assertEqual(normalize_host("WWW.Zephyrex.TEST:443"), "www.zephyrex.test")
 		self.assertEqual(normalize_host("zephyrex.test."), "zephyrex.test")
 		self.assertEqual(normalize_host(None), "")
 
-	def test_host_selects_site(self):
+	def test_host_selects_site(self) -> None:
 		on_host("www.zephyrex.test:8443")
 		self.assertEqual(cast("PublicSite", get_request_site()).name, ZX)
 		on_host("3shub.test")
@@ -112,33 +113,33 @@ class TestPublicSiteRouting(FrappeTestCase):
 		on_host("erp.example.test")
 		self.assertIsNone(get_request_site())
 
-	def test_root_is_site_home(self):
+	def test_root_is_site_home(self) -> None:
 		on_host("zephyrex.test")
 		self.assertEqual(resolve_path(""), "zx/home")
 		on_host("3shub.test")
 		self.assertEqual(resolve_path(""), "3sh/home")
 
-	def test_clean_path_maps_into_site_prefix(self):
+	def test_clean_path_maps_into_site_prefix(self) -> None:
 		on_host("zephyrex.test")
 		self.assertEqual(resolve_path("infrastructure/firewalls"), "zx/infrastructure/firewalls")
 
-	def test_same_path_on_other_site_is_404(self):
+	def test_same_path_on_other_site_is_404(self) -> None:
 		on_host("3shub.test")
 		with self.assertRaises(frappe.PageDoesNotExistError):
 			resolve_path("infrastructure/firewalls")
 
-	def test_other_sites_prefix_is_404(self):
+	def test_other_sites_prefix_is_404(self) -> None:
 		on_host("3shub.test")
 		with self.assertRaises(frappe.PageDoesNotExistError):
 			resolve_path("zx/infrastructure/firewalls")
 
-	def test_own_prefix_is_404(self):
+	def test_own_prefix_is_404(self) -> None:
 		# a site's pages have exactly one URL: the clean one
 		on_host("zephyrex.test")
 		with self.assertRaises(frappe.PageDoesNotExistError):
 			resolve_path("zx/home")
 
-	def test_a_missing_page_is_the_sites_own_not_found_page(self):
+	def test_a_missing_page_is_the_sites_own_not_found_page(self) -> None:
 		make_web_page("zx/not-found", "ZX Not Found")
 		frappe.db.set_value("Public Site", ZX, "not_found_route", "not-found")
 		clear_site_map()
@@ -148,7 +149,7 @@ class TestPublicSiteRouting(FrappeTestCase):
 			self.assertEqual(resolve_path(path), "zx/not-found", path)
 			self.assertTrue(frappe.local.flags.public_site_not_found, path)
 
-	def test_nothing_is_routed_before_the_table_exists(self):
+	def test_nothing_is_routed_before_the_table_exists(self) -> None:
 		from public_site_router.router import get_site_map
 
 		clear_site_map()
@@ -157,23 +158,23 @@ class TestPublicSiteRouting(FrappeTestCase):
 			self.assertEqual(get_site_map(), {"hosts": {}, "closed_hosts": {}, "prefixes": {}})
 		clear_site_map()
 
-	def test_technical_routes_pass_through(self):
+	def test_technical_routes_pass_through(self) -> None:
 		on_host("zephyrex.test")
 		for route in ("404", "message", "website_script.js", "builder_assets/tokens.css"):
 			self.assertEqual(resolve_path(route), route)
 
-	def test_sitemap_and_robots_are_the_sites_own(self):
+	def test_sitemap_and_robots_are_the_sites_own(self) -> None:
 		on_host("zephyrex.test")
 		self.assertEqual(resolve_path("sitemap.xml"), "public_site_sitemap.xml")
 		self.assertEqual(resolve_path("robots.txt"), "public_site_robots.txt")
 
-	def test_seo_pages_are_404_by_their_own_name_on_a_site_host(self):
+	def test_seo_pages_are_404_by_their_own_name_on_a_site_host(self) -> None:
 		on_host("zephyrex.test")
 		for route in ("public_site_sitemap.xml", "public_site_robots.txt"):
 			with self.assertRaises(frappe.PageDoesNotExistError):
 				resolve_path(route)
 
-	def test_unpublished_by_site_is_404(self):
+	def test_unpublished_by_site_is_404(self) -> None:
 		# global pages, ERPNext's generic about/contact and desk. (sitemap.xml is no longer here: a site host serves
 		# its own sitemap there, test_sitemap_and_robots_are_the_sites_own.)
 		on_host("zephyrex.test")
@@ -181,7 +182,7 @@ class TestPublicSiteRouting(FrappeTestCase):
 			with self.subTest(route=route), self.assertRaises(frappe.PageDoesNotExistError):
 				resolve_path(route)
 
-	def test_store_routes_404_without_store(self):
+	def test_store_routes_404_without_store(self) -> None:
 		on_host("zephyrex.test")
 		for route in (
 			"login",
@@ -197,7 +198,7 @@ class TestPublicSiteRouting(FrappeTestCase):
 			with self.subTest(route=route), self.assertRaises(frappe.PageDoesNotExistError):
 				resolve_path(route)
 
-	def test_store_routes_pass_through_with_store(self):
+	def test_store_routes_pass_through_with_store(self) -> None:
 		frappe.db.set_value("Public Site", HUB, "webshop_store", "_Test Any Store", update_modified=False)
 		frappe.clear_document_cache("Public Site", HUB)
 		for route in (
@@ -229,7 +230,7 @@ class TestPublicSiteRouting(FrappeTestCase):
 			with self.subTest(route=route), self.assertRaises(frappe.PageDoesNotExistError):
 				resolve_path(route)
 
-	def test_site_without_later_columns_still_routes(self):
+	def test_site_without_later_columns_still_routes(self) -> None:
 		# Between a router upgrade swapping in new code and its migrate adding new Public Site columns,
 		# a loaded site has only the original fields. Routing must treat the absent ones as unset.
 		from public_site_router.router import is_shared_route, is_site_blog_post, site_home
@@ -240,22 +241,22 @@ class TestPublicSiteRouting(FrappeTestCase):
 		self.assertFalse(is_shared_route(pre_migrate, "cart"))
 		self.assertTrue(is_shared_route(pre_migrate, "404"))
 
-	def test_erp_host_keeps_everything(self):
+	def test_erp_host_keeps_everything(self) -> None:
 		on_host("erp.example.test")
 		for route in ("login", "app", "about", "shared-legal"):
 			self.assertEqual(resolve_path(route), route)
 
-	def test_unmapped_host_is_unchanged(self):
+	def test_unmapped_host_is_unchanged(self) -> None:
 		on_host("erp.example.test")
 		self.assertEqual(resolve_path("zx/home"), "zx/home")
 
-	def test_disabled_site_is_not_routed(self):
+	def test_disabled_site_is_not_routed(self) -> None:
 		frappe.db.set_value("Public Site", HUB, "enabled", 0)
 		clear_site_map()
 		on_host("3shub.test")
 		self.assertIsNone(get_request_site())
 
-	def test_disabled_site_hosts_serve_nothing(self):
+	def test_disabled_site_hosts_serve_nothing(self) -> None:
 		frappe.db.set_value("Public Site", HUB, "enabled", 0)
 		clear_site_map()
 		on_host("3shub.test")
@@ -265,15 +266,15 @@ class TestPublicSiteRouting(FrappeTestCase):
 		on_host("erp.example.test")  # hosts of no site at all are still untouched
 		self.assertEqual(resolve_path("login"), "login")
 
-	def test_duplicate_domain_rejected(self):
+	def test_duplicate_domain_rejected(self) -> None:
 		with self.assertRaises(frappe.ValidationError):
 			make_site("_Test Clash Site", "clash", ["3shub.test"])
 
-	def test_bad_prefix_rejected(self):
+	def test_bad_prefix_rejected(self) -> None:
 		with self.assertRaises(frappe.ValidationError):
 			make_site("_Test Bad Prefix Site", "two/segments", ["bad.test"])
 
-	def test_web_form_and_sub_pages_map_into_site_prefix(self):
+	def test_web_form_and_sub_pages_map_into_site_prefix(self) -> None:
 		frappe.db.delete("Web Form", {"route": "zx/contact"})
 		frappe.get_doc(
 			{
@@ -295,7 +296,7 @@ class TestPublicSiteRouting(FrappeTestCase):
 		with self.assertRaises(frappe.PageDoesNotExistError):
 			resolve_path("contact/new")
 
-	def test_redirect_to_own_prefix_is_cleaned(self):
+	def test_redirect_to_own_prefix_is_cleaned(self) -> None:
 		on_host("www.zephyrex.test")
 		for location, expected in (
 			("/zx/contact/new", "/contact/new"),
@@ -311,7 +312,7 @@ class TestPublicSiteRouting(FrappeTestCase):
 			clean_redirect(response, frappe.local.request)
 			self.assertEqual(response.headers["Location"], expected)
 
-	def test_refused_page_is_served_as_404(self):
+	def test_refused_page_is_served_as_404(self) -> None:
 		on_host("3shub.test")
 		with self.assertRaises(frappe.PageDoesNotExistError):
 			resolve_path("infrastructure/firewalls")
@@ -319,7 +320,7 @@ class TestPublicSiteRouting(FrappeTestCase):
 		not_found_status(response, frappe.local.request)
 		self.assertEqual(response.status_code, 404)
 
-	def test_served_page_keeps_its_status(self):
+	def test_served_page_keeps_its_status(self) -> None:
 		on_host("zephyrex.test")
 		resolve_path("infrastructure/firewalls")
 		for status in (200, 302):
@@ -327,7 +328,7 @@ class TestPublicSiteRouting(FrappeTestCase):
 			not_found_status(response, frappe.local.request)
 			self.assertEqual(response.status_code, status)
 
-	def test_redirect_untouched_off_site_or_not_redirect(self):
+	def test_redirect_untouched_off_site_or_not_redirect(self) -> None:
 		on_host("erp.example.test")
 		response = Response(status=302, headers={"Location": "/zx/contact/new"})
 		clean_redirect(response, frappe.local.request)
@@ -337,7 +338,7 @@ class TestPublicSiteRouting(FrappeTestCase):
 		clean_redirect(response, frappe.local.request)
 		self.assertEqual(response.headers["Location"], "/zx/contact/new")
 
-	def test_no_store_without_webshop_store(self):
+	def test_no_store_without_webshop_store(self) -> None:
 		on_host("zephyrex.test")
 		self.assertIsNone(get_request_store())
 
@@ -346,7 +347,7 @@ class TestPublicSiteRouting(FrappeTestCase):
 class TestPublicSiteBlog(FrappeTestCase):
 	"""Blog Posts routed under their site's prefix, served only on the site whose Blog Category they belong to."""
 
-	def setUp(self):
+	def setUp(self) -> None:
 		frappe.set_user("Administrator")
 		frappe.db.delete("Blogger", {"name": "_test-blogger"})
 		frappe.get_doc(
@@ -363,20 +364,22 @@ class TestPublicSiteBlog(FrappeTestCase):
 		self.post("clash", self.hub_category)
 		clear_site_map()
 
-	def tearDown(self):
+	def tearDown(self) -> None:
 		on_host(None)
 		frappe.db.rollback()
 		clear_site_map()
 
 	@staticmethod
-	def category(title):
+	def category(title: str) -> str:
 		name = frappe.db.get_value("Blog Category", {"title": title})
-		return (
-			name or frappe.get_doc({"doctype": "Blog Category", "title": title, "published": 1}).insert().name
+		return cast(
+			"str",
+			name
+			or frappe.get_doc({"doctype": "Blog Category", "title": title, "published": 1}).insert().name,
 		)
 
 	@staticmethod
-	def post(route, category, published=1):
+	def post(route: str, category: str, published: int = 1) -> None:
 		frappe.db.delete("Blog Post", {"title": f"_Test {route}"})
 		frappe.get_doc(
 			{
@@ -391,7 +394,7 @@ class TestPublicSiteBlog(FrappeTestCase):
 			}
 		).insert()
 
-	def test_sitemap_lists_the_listing_and_own_published_posts(self):
+	def test_sitemap_lists_the_listing_and_own_published_posts(self) -> None:
 		on_host("3shub.test")
 		xml = site_seo.sitemap_xml()
 		self.assertIn("<loc>https://3shub.test/</loc>", xml)
@@ -401,30 +404,30 @@ class TestPublicSiteBlog(FrappeTestCase):
 		self.assertNotIn("zx-notes", xml)
 
 	@staticmethod
-	def route_of(title):
+	def route_of(title: str) -> FieldValue | None:
 		return frappe.db.get_value("Blog Post", {"title": f"_Test {title}"}, "route")
 
-	def test_post_route_gets_the_site_prefix(self):
+	def test_post_route_gets_the_site_prefix(self) -> None:
 		self.assertEqual(self.route_of("hub-guide"), "3sh/hub-guide")
 
-	def test_prefixing_twice_is_a_no_op(self):
+	def test_prefixing_twice_is_a_no_op(self) -> None:
 		doc = frappe.get_doc("Blog Post", {"title": "_Test hub-guide"})
 		doc.save()
 		doc.save()
 		self.assertEqual(self.route_of("hub-guide"), "3sh/hub-guide")
 
-	def test_change_of_site_re_prefixes(self):
+	def test_change_of_site_re_prefixes(self) -> None:
 		doc = frappe.get_doc("Blog Post", {"title": "_Test hub-guide"})
 		doc.blog_category = self.zx_category
 		doc.save()
 		self.assertEqual(self.route_of("hub-guide"), "zx/hub-guide")
 
-	def test_post_of_no_site_is_untouched(self):
+	def test_post_of_no_site_is_untouched(self) -> None:
 		self.post("loose-notes", self.category("_Test Siteless Blog"))
 		self.assertEqual(self.route_of("loose-notes"), "loose-notes")
 
-	def test_prefix_change_re_routes_the_posts(self):
-		site = frappe.get_doc("Public Site", HUB)
+	def test_prefix_change_re_routes_the_posts(self) -> None:
+		site = cast("PublicSite", frappe.get_doc("Public Site", HUB))
 		site.route_prefix = "hub"
 		site.save()
 		self.assertEqual(self.route_of("hub-guide"), "hub/hub-guide")
@@ -433,8 +436,8 @@ class TestPublicSiteBlog(FrappeTestCase):
 		site_blog.reroute_posts(self.hub_category, "3sh")
 		self.assertEqual(self.route_of("hub-guide"), "hub/hub-guide")
 
-	def test_many_posts_re_route_in_the_background(self):
-		site = frappe.get_doc("Public Site", HUB)
+	def test_many_posts_re_route_in_the_background(self) -> None:
+		site = cast("PublicSite", frappe.get_doc("Public Site", HUB))
 		site.route_prefix = "hub"
 		with (
 			patch.object(site_blog, "REROUTE_INLINE_LIMIT", 0),
@@ -449,35 +452,35 @@ class TestPublicSiteBlog(FrappeTestCase):
 		)
 		self.assertEqual(self.route_of("hub-guide"), "3sh/hub-guide")
 
-	def test_post_without_category_is_untouched(self):
+	def test_post_without_category_is_untouched(self) -> None:
 		doc = frappe.new_doc("Blog Post")
 		doc.route = "loose-notes"
 		site_blog.prefix_post_route(doc)
 		self.assertEqual(doc.route, "loose-notes")
 
-	def test_own_post_served_at_its_slug(self):
+	def test_own_post_served_at_its_slug(self) -> None:
 		on_host("erp.example.test")
 		expected = resolve_path("3sh/hub-guide")
 		on_host("3shub.test")
 		self.assertEqual(resolve_path("hub-guide"), expected)
 
-	def test_blog_apps_own_link_serves_the_post(self):
+	def test_blog_apps_own_link_serves_the_post(self) -> None:
 		on_host("3shub.test")
 		self.assertEqual(resolve_path("3sh/hub-guide"), resolve_path("hub-guide"))
 
-	def test_other_sites_prefixed_post_is_404(self):
+	def test_other_sites_prefixed_post_is_404(self) -> None:
 		on_host("3shub.test")
 		with self.assertRaises(frappe.PageDoesNotExistError):
 			resolve_path("zx/zx-notes")
 
-	def test_root_routed_post_still_served(self):
+	def test_root_routed_post_still_served(self) -> None:
 		frappe.db.set_value("Blog Post", {"title": "_Test hub-guide"}, "route", "hub-guide")
 		on_host("erp.example.test")
 		expected = resolve_path("hub-guide")
 		on_host("3shub.test")
 		self.assertEqual(resolve_path("hub-guide"), expected)
 
-	def test_other_sites_post_is_404(self):
+	def test_other_sites_post_is_404(self) -> None:
 		on_host("3shub.test")
 		with self.assertRaises(frappe.PageDoesNotExistError):
 			resolve_path("zx-notes")
@@ -485,34 +488,36 @@ class TestPublicSiteBlog(FrappeTestCase):
 		with self.assertRaises(frappe.PageDoesNotExistError):
 			resolve_path("hub-guide")
 
-	def test_unpublished_post_is_404(self):
+	def test_unpublished_post_is_404(self) -> None:
 		on_host("3shub.test")
 		with self.assertRaises(frappe.PageDoesNotExistError):
 			resolve_path("hub-draft")
 
-	def test_root_is_category_listing(self):
+	def test_root_is_category_listing(self) -> None:
 		on_host("3shub.test")
 		self.assertEqual(
 			resolve_path(""),
-			resolve_path_off_site(frappe.db.get_value("Blog Category", self.hub_category, "route")),
+			resolve_path_off_site(
+				cast("str", frappe.db.get_value("Blog Category", self.hub_category, "route"))
+			),
 		)
 
-	def test_site_page_wins_over_post(self):
+	def test_site_page_wins_over_post(self) -> None:
 		on_host("3shub.test")
 		self.assertEqual(resolve_path("clash"), "3sh/clash")
 
-	def test_blog_category_unique_per_site(self):
+	def test_blog_category_unique_per_site(self) -> None:
 		with self.assertRaises(frappe.ValidationError):
 			make_site("_Test Clash Site", "clash", ["clash.test"], blog_category=self.hub_category)
 
-	def test_unknown_blog_category_rejected(self):
+	def test_unknown_blog_category_rejected(self) -> None:
 		with self.assertRaises(frappe.ValidationError):
 			make_site(
 				"_Test Bad Blog Site", "badblog", ["badblog.test"], blog_category="_Test No Such Category"
 			)
 
 
-def resolve_path_off_site(route):
+def resolve_path_off_site(route: str) -> str:
 	"""``route`` as a host with no Public Site resolves it (the router passes it on unchanged)."""
 	host = get_request_host()
 	on_host("erp.example.test")
@@ -526,7 +531,7 @@ def resolve_path_off_site(route):
 class TestPublicSiteWebshop(FrappeTestCase):
 	"""End-to-end through the frappe-webshop fork's webshop_store_resolver hook."""
 
-	def setUp(self):
+	def setUp(self) -> None:
 		from webshop.webshop.doctype.website_item.website_item import make_website_item
 
 		frappe.set_user("Administrator")
@@ -561,22 +566,22 @@ class TestPublicSiteWebshop(FrappeTestCase):
 		make_site(HUB, "3sh", ["3shub.test"], company="_Test Company 1", webshop_store=HUB_STORE)
 		clear_site_map()
 
-		def web_item(item_code, store):
+		def web_item(item_code: str, store: str) -> str:
 			frappe.db.delete("Website Item", {"item_code": item_code})
-			name = make_website_item(frappe.get_cached_doc("Item", item_code))[0]
+			name: str = make_website_item(frappe.get_cached_doc("Item", item_code))[0]
 			frappe.db.set_value("Website Item", name, {"webshop_store": store, "published": 1})
 			return name
 
 		self.zx_item = web_item("_Test Item", ZX_STORE)
 		self.hub_item = web_item("_Test Item 2", HUB_STORE)
 
-	def tearDown(self):
+	def tearDown(self) -> None:
 		on_host(None)
 		frappe.db.rollback()
 		clear_site_map()
 		frappe.clear_document_cache("Webshop Settings", "Webshop Settings")
 
-	def test_store_follows_host(self):
+	def test_store_follows_host(self) -> None:
 		from webshop.webshop.doctype.webshop_settings.webshop_settings import get_shopping_cart_settings
 
 		on_host("3shub.test")
@@ -585,7 +590,7 @@ class TestPublicSiteWebshop(FrappeTestCase):
 		on_host("erp.example.test")
 		self.assertEqual(get_shopping_cart_settings().company, "_Test Company")
 
-	def test_listing_is_store_scoped(self):
+	def test_listing_is_store_scoped(self) -> None:
 		from webshop.webshop.product_data_engine.query import ProductQuery
 
 		on_host("zephyrex.test")
@@ -593,7 +598,7 @@ class TestPublicSiteWebshop(FrappeTestCase):
 		self.assertIn(self.zx_item, names)
 		self.assertNotIn(self.hub_item, names)
 
-	def test_search_is_store_scoped(self):
+	def test_search_is_store_scoped(self) -> None:
 		from webshop.templates.pages.product_search import get_product_data
 
 		on_host("3shub.test")
@@ -601,12 +606,12 @@ class TestPublicSiteWebshop(FrappeTestCase):
 		self.assertIn("_Test Item 2", codes)
 		self.assertNotIn("_Test Item", codes)
 
-	def test_other_stores_product_page_is_404(self):
+	def test_other_stores_product_page_is_404(self) -> None:
 		on_host("3shub.test")
 		with self.assertRaises(frappe.PageDoesNotExistError):
 			frappe.get_doc("Website Item", self.zx_item).get_context(frappe._dict())
 
-	def test_product_page_not_cached_in_multi_store(self):
+	def test_product_page_not_cached_in_multi_store(self) -> None:
 		on_host("zephyrex.test")
 		doc = frappe.get_doc("Website Item", self.zx_item)
 		# the context Frappe's document renderer starts from: the document's own fields
@@ -614,7 +619,7 @@ class TestPublicSiteWebshop(FrappeTestCase):
 		doc.get_context(context)
 		self.assertEqual(context.no_cache, 1)
 
-	def test_sitemap_lists_only_the_sites_store_items(self):
+	def test_sitemap_lists_only_the_sites_store_items(self) -> None:
 		zx_route = frappe.db.get_value("Website Item", self.zx_item, "route")
 		hub_route = frappe.db.get_value("Website Item", self.hub_item, "route")
 		on_host("zephyrex.test")
@@ -622,7 +627,7 @@ class TestPublicSiteWebshop(FrappeTestCase):
 		self.assertIn(f"<loc>https://zephyrex.test/{zx_route}</loc>", xml)
 		self.assertNotIn(hub_route, xml)
 
-	def test_prefixed_store_item_is_served_at_its_clean_path_on_its_own_host_only(self):
+	def test_prefixed_store_item_is_served_at_its_clean_path_on_its_own_host_only(self) -> None:
 		frappe.db.set_value("Website Item", self.zx_item, "route", "zx/etsy-mug", update_modified=False)
 		on_host("zephyrex.test")
 		self.assertEqual(resolve_path("etsy-mug"), "zx/etsy-mug")
@@ -632,7 +637,7 @@ class TestPublicSiteWebshop(FrappeTestCase):
 		with self.assertRaises(frappe.PageDoesNotExistError):
 			resolve_path("etsy-mug")
 
-	def test_prefixed_store_item_group_is_served_at_its_clean_path(self):
+	def test_prefixed_store_item_group_is_served_at_its_clean_path(self) -> None:
 		group = frappe.get_doc(
 			{
 				"doctype": "Item Group",
@@ -648,7 +653,7 @@ class TestPublicSiteWebshop(FrappeTestCase):
 		with self.assertRaises(frappe.PageDoesNotExistError):
 			resolve_path("etsy-section")
 
-	def test_unpublished_prefixed_store_item_is_404(self):
+	def test_unpublished_prefixed_store_item_is_404(self) -> None:
 		frappe.db.set_value(
 			"Website Item", self.zx_item, {"route": "zx/etsy-mug", "published": 0}, update_modified=False
 		)
@@ -656,7 +661,7 @@ class TestPublicSiteWebshop(FrappeTestCase):
 		with self.assertRaises(frappe.PageDoesNotExistError):
 			resolve_path("etsy-mug")
 
-	def test_public_route_drops_only_the_hosts_own_prefix(self):
+	def test_public_route_drops_only_the_hosts_own_prefix(self) -> None:
 		from public_site_router.router import get_request_public_route
 
 		on_host("zephyrex.test")
@@ -668,14 +673,14 @@ class TestPublicSiteWebshop(FrappeTestCase):
 		on_host("erp.example.test")
 		self.assertEqual(get_request_public_route("zx/etsy-mug"), "zx/etsy-mug")
 
-	def test_sitemap_lists_a_prefixed_store_item_at_its_clean_url(self):
+	def test_sitemap_lists_a_prefixed_store_item_at_its_clean_url(self) -> None:
 		frappe.db.set_value("Website Item", self.zx_item, "route", "zx/etsy-mug", update_modified=False)
 		on_host("zephyrex.test")
 		xml = site_seo.sitemap_xml()
 		self.assertIn("<loc>https://zephyrex.test/etsy-mug</loc>", xml)
 		self.assertNotIn("zx/etsy-mug", xml)
 
-	def test_store_links_drop_the_hosts_own_prefix(self):
+	def test_store_links_drop_the_hosts_own_prefix(self) -> None:
 		from webshop.templates.pages.product_search import get_product_data
 		from webshop.webshop.product_data_engine.query import ProductQuery
 
@@ -689,7 +694,7 @@ class TestPublicSiteWebshop(FrappeTestCase):
 		on_host("erp.example.test")
 		self.assertEqual(frappe.render_template("{{ public_route('/zx/etsy-mug') }}", {}), "/zx/etsy-mug")
 
-	def test_cart_quotation_uses_store_company(self):
+	def test_cart_quotation_uses_store_company(self) -> None:
 		from webshop.webshop.shopping_cart.cart import _get_cart_quotation
 
 		on_host("3shub.test")
@@ -700,7 +705,7 @@ class TestPublicSiteWebshop(FrappeTestCase):
 class TestPublicSiteSeo(FrappeTestCase):
 	"""Per-host sitemap, robots.txt, canonical link and Open Graph URLs, against a real test site."""
 
-	def setUp(self):
+	def setUp(self) -> None:
 		frappe.set_user("Administrator")
 		make_site(ZX, "zx", ["www.zephyrex.test", "zephyrex.test"])
 		make_site(HUB, "3sh", ["3shub.test"])
@@ -716,13 +721,13 @@ class TestPublicSiteSeo(FrappeTestCase):
 		frappe.db.set_value("Web Page", {"route": "zx/draft"}, "published", 0)
 		clear_site_map()
 
-	def tearDown(self):
+	def tearDown(self) -> None:
 		on_host(None)
 		frappe.local.path = None
 		frappe.db.rollback()
 		clear_site_map()
 
-	def test_sitemap_lists_only_the_sites_published_pages_on_its_canonical_host(self):
+	def test_sitemap_lists_only_the_sites_published_pages_on_its_canonical_host(self) -> None:
 		on_host("www.zephyrex.test")
 		xml = site_seo.sitemap_xml()
 		for path in ("", "about", "infrastructure/firewalls"):
@@ -731,11 +736,11 @@ class TestPublicSiteSeo(FrappeTestCase):
 		for absent in ("zx/", "/home<", "draft", "shared-legal", "3sh", "www.zephyrex"):
 			self.assertNotIn(absent, xml)
 
-	def test_robots_names_the_sites_sitemap(self):
+	def test_robots_names_the_sites_sitemap(self) -> None:
 		on_host("www.zephyrex.test")
 		self.assertIn("Sitemap: https://zephyrex.test/sitemap.xml", site_seo.robots_txt())
 
-	def test_seo_pages_are_404_off_a_site_host(self):
+	def test_seo_pages_are_404_off_a_site_host(self) -> None:
 		on_host("erp.example.test")
 		with self.assertRaises(frappe.PageDoesNotExistError):
 			site_seo.sitemap_xml()
@@ -746,7 +751,7 @@ class TestPublicSiteSeo(FrappeTestCase):
 		frappe.local.path = endpoint
 		return frappe._dict({"metatags": frappe._dict(), "head_html": "<meta name=x>"} | values)
 
-	def test_canonical_and_og_url_name_the_clean_url_on_the_canonical_host(self):
+	def test_canonical_and_og_url_name_the_clean_url_on_the_canonical_host(self) -> None:
 		on_host("www.zephyrex.test")
 		context = self.context("zx/infrastructure/firewalls")
 		site_seo.update_website_context(context)
@@ -755,13 +760,13 @@ class TestPublicSiteSeo(FrappeTestCase):
 		self.assertEqual(context.metatags["og:url"], url)
 		self.assertEqual(context.metatags["og:site_name"], ZX)
 
-	def test_home_canonical_is_the_root(self):
+	def test_home_canonical_is_the_root(self) -> None:
 		on_host("zephyrex.test")
 		context = self.context("zx/home")
 		site_seo.update_website_context(context)
 		self.assertEqual(context.metatags["og:url"], "https://zephyrex.test/")
 
-	def test_home_canonical_follows_the_resolved_endpoint_not_frappes_home_page(self):
+	def test_home_canonical_follows_the_resolved_endpoint_not_frappes_home_page(self) -> None:
 		# For `/` Frappe's own path is its global home page (here: login); the router's resolution is the site's home.
 		on_host("zephyrex.test")
 		resolve_path("")
@@ -770,7 +775,7 @@ class TestPublicSiteSeo(FrappeTestCase):
 		self.assertEqual(context.metatags["og:url"], "https://zephyrex.test/")
 		self.assertIn('href="https://zephyrex.test/"', context.head_html)
 
-	def test_builder_page_gets_its_url_in_context_and_no_second_canonical(self):
+	def test_builder_page_gets_its_url_in_context_and_no_second_canonical(self) -> None:
 		on_host("www.zephyrex.test")
 		context = self.context("zx/about", _head_html="<meta name=b>")
 		site_seo.update_website_context(context)
@@ -781,14 +786,14 @@ class TestPublicSiteSeo(FrappeTestCase):
 		self.assertNotIn("canonical", context.head_html)
 		self.assertNotIn("canonical", context._head_html)
 
-	def test_not_found_builder_page_prints_no_template_as_its_canonical(self):
+	def test_not_found_builder_page_prints_no_template_as_its_canonical(self) -> None:
 		on_host("zephyrex.test")
 		for template in seo.BUILDER_CANONICAL_TEMPLATES:
 			context = self.context("zx/missing", http_status_code=404, _head_html="", canonical_url=template)
 			site_seo.update_website_context(context)
 			self.assertEqual(context.canonical_url, "")
 
-	def test_not_found_builder_page_drops_a_canonical_builder_already_rendered(self):
+	def test_not_found_builder_page_drops_a_canonical_builder_already_rendered(self) -> None:
 		# Builder 1.35 renders canonical_url before the hooks run: the 404 must still print none
 		on_host("zephyrex.test")
 		context = self.context(
@@ -797,17 +802,17 @@ class TestPublicSiteSeo(FrappeTestCase):
 		site_seo.update_website_context(context)
 		self.assertEqual(context.canonical_url, "")
 
-	def test_builder_page_off_a_site_host_names_its_own_address(self):
+	def test_builder_page_off_a_site_host_names_its_own_address(self) -> None:
 		on_host("erp.example.test")
 		context = self.context("zx/about", _head_html="")
 		site_seo.update_website_context(context)
 		self.assertEqual(context.public_site_canonical_host, "erp.example.test")
 
-	def test_canonical_template_passes_frappes_url_field_check(self):
+	def test_canonical_template_passes_frappes_url_field_check(self) -> None:
 		# canonical_url is a Data field with options URL: Frappe validates it on every save, after validate hooks.
 		self.assertTrue(frappe.utils.validate_url(seo.BUILDER_CANONICAL_TEMPLATE))
 
-	def test_site_builder_pages_get_the_canonical_template(self):
+	def test_site_builder_pages_get_the_canonical_template(self) -> None:
 		page = frappe._dict(route="zx/about", canonical_url=None)
 		site_seo.set_builder_canonical(page)
 		self.assertEqual(page.canonical_url, seo.BUILDER_CANONICAL_TEMPLATE)
@@ -821,7 +826,7 @@ class TestPublicSiteSeo(FrappeTestCase):
 		site_seo.set_builder_canonical(other)
 		self.assertIsNone(other.canonical_url)
 
-	def test_images_on_the_erp_host_move_to_the_site_host(self):
+	def test_images_on_the_erp_host_move_to_the_site_host(self) -> None:
 		on_host("zephyrex.test")
 		erp_image = frappe.utils.get_url("/files/card.png")
 		context = self.context("zx/about", metatags=frappe._dict({"image": erp_image, "og:image": erp_image}))
@@ -829,7 +834,7 @@ class TestPublicSiteSeo(FrappeTestCase):
 		self.assertEqual(context.metatags["og:image"], "https://zephyrex.test/files/card.png")
 		self.assertEqual(context.metatags["image"], "https://zephyrex.test/files/card.png")
 
-	def test_images_on_a_separate_erp_host_move_to_the_site_host(self):
+	def test_images_on_a_separate_erp_host_move_to_the_site_host(self) -> None:
 		# Production: the ERP has its own https host (get_url() is a whole URL). The rewrite must compare hosts, not
 		# the URL's scheme: zephyrex.ca's og:image stayed on erp.zephyrex.ca until this was fixed (2026-11-16).
 		on_host("zephyrex.test")
@@ -840,7 +845,7 @@ class TestPublicSiteSeo(FrappeTestCase):
 		self.assertEqual(context.metatags["og:image"], "https://zephyrex.test/files/card.png")
 		self.assertEqual(context.metatags["image"], "https://zephyrex.test/files/card.png")
 
-	def test_site_favicon_is_the_tab_and_home_screen_icon_on_its_host(self):
+	def test_site_favicon_is_the_tab_and_home_screen_icon_on_its_host(self) -> None:
 		frappe.db.set_value("Public Site", ZX, "favicon", "/files/zephyrex.png")
 		clear_site_map()
 		on_host("www.zephyrex.test")
@@ -851,14 +856,14 @@ class TestPublicSiteSeo(FrappeTestCase):
 			'<link rel="apple-touch-icon" href="https://zephyrex.test/files/zephyrex.png">', context.head_html
 		)
 
-	def test_no_favicon_keeps_the_website_settings_one(self):
+	def test_no_favicon_keeps_the_website_settings_one(self) -> None:
 		on_host("zephyrex.test")
 		context = self.context("zx/about", favicon="/assets/erpnext/images/erpnext-favicon.svg")
 		site_seo.update_website_context(context)
 		self.assertEqual(context.favicon, "/assets/erpnext/images/erpnext-favicon.svg")
 		self.assertNotIn("apple-touch-icon", context.head_html)
 
-	def test_nothing_added_off_site_or_on_technical_pages(self):
+	def test_nothing_added_off_site_or_on_technical_pages(self) -> None:
 		on_host("erp.example.test")
 		context = self.context("zx/about")
 		site_seo.update_website_context(context)
@@ -869,13 +874,13 @@ class TestPublicSiteSeo(FrappeTestCase):
 			site_seo.update_website_context(context)
 			self.assertNotIn("og:url", context.metatags)
 
-	def test_not_found_page_gets_no_canonical(self):
+	def test_not_found_page_gets_no_canonical(self) -> None:
 		on_host("zephyrex.test")
 		context = self.context("zx/missing", http_status_code=404)
 		site_seo.update_website_context(context)
 		self.assertNotIn("canonical", context.head_html)
 
-	def test_renders_sitemap_and_robots_through_frappe(self):
+	def test_renders_sitemap_and_robots_through_frappe(self) -> None:
 		from frappe.website.serve import get_response
 
 		on_host("zephyrex.test")
@@ -893,31 +898,31 @@ class TestPublicSiteSeo(FrappeTestCase):
 class TestPublicSiteChrome(FrappeTestCase):
 	"""Public Site pages render without Frappe's standard navbar; other hosts keep it."""
 
-	def setUp(self):
+	def setUp(self) -> None:
 		frappe.set_user("Administrator")
 		make_site(ZX, "zx", ["zephyrex.test"])
 		for route, title in (("zx/home", "ZX Home"), ("shared-legal", "Shared Legal")):
 			make_web_page(route, title)
 		clear_site_map()
 
-	def tearDown(self):
+	def tearDown(self) -> None:
 		on_host(None)
 		frappe.db.rollback()
 		clear_site_map()
 
-	def test_site_host_pages_use_the_base_without_navbar(self):
+	def test_site_host_pages_use_the_base_without_navbar(self) -> None:
 		on_host("zephyrex.test")
 		context = frappe._dict(base_template_path=site_chrome.FRAPPE_BASE)
 		site_chrome.update_website_context(context)
 		self.assertEqual(context.base_template_path, site_chrome.PUBLIC_SITE_BASE)
 
-	def test_other_hosts_keep_frappes_base(self):
+	def test_other_hosts_keep_frappes_base(self) -> None:
 		on_host("erp.example.test")
 		context = frappe._dict(base_template_path=site_chrome.FRAPPE_BASE)
 		site_chrome.update_website_context(context)
 		self.assertEqual(context.base_template_path, site_chrome.FRAPPE_BASE)
 
-	def test_a_pages_own_base_template_is_kept(self):
+	def test_a_pages_own_base_template_is_kept(self) -> None:
 		on_host("zephyrex.test")
 		context = frappe._dict(base_template_path="some_app/templates/own_base.html")
 		site_chrome.update_website_context(context)
@@ -930,14 +935,14 @@ class TestPublicSiteChrome(FrappeTestCase):
 		frappe.local.path = path
 		return get_response(path).data.decode()
 
-	def test_rendered_site_page_and_its_not_found_page_have_no_navbar(self):
+	def test_rendered_site_page_and_its_not_found_page_have_no_navbar(self) -> None:
 		for path in ("", "no-such-page"):
 			html = self.render("zephyrex.test", path)
 			self.assertNotIn('class="navbar', html, path or "/")
 			self.assertNotIn("/all-products", html, path or "/")
 			self.assertIn("<body", html, path or "/")
 
-	def test_rendered_page_off_site_keeps_the_navbar(self):
+	def test_rendered_page_off_site_keeps_the_navbar(self) -> None:
 		self.assertIn('class="navbar', self.render("erp.example.test", "shared-legal"))
 
 
@@ -946,7 +951,7 @@ class TestPublicSiteAnalytics(FrappeTestCase):
 
 	GA4 = "G-B30D03ZZWZ"
 
-	def setUp(self):
+	def setUp(self) -> None:
 		frappe.set_user("Administrator")
 		site_analytics.ensure_custom_fields()
 		self.zx = make_site(ZX, "zx", ["zephyrex.test", "www.zephyrex.test"])
@@ -954,13 +959,13 @@ class TestPublicSiteAnalytics(FrappeTestCase):
 		make_web_page("zx/home", "ZX Home")
 		clear_site_map()
 
-	def tearDown(self):
+	def tearDown(self) -> None:
 		on_host(None)
 		frappe.local.path = None
 		frappe.db.rollback()
 		clear_site_map()
 
-	def configure(self, **values):
+	def configure(self, **values) -> None:
 		self.zx.update(values)
 		self.zx.save()
 		clear_site_map()
@@ -971,13 +976,13 @@ class TestPublicSiteAnalytics(FrappeTestCase):
 		site_analytics.update_website_context(context)
 		return context.head_html
 
-	def test_ga4_id_is_validated_and_normalised(self):
+	def test_ga4_id_is_validated_and_normalised(self) -> None:
 		self.configure(ga4_measurement_id=" g-b30d03zzwz ")
 		self.assertEqual(self.zx.ga4_measurement_id, self.GA4)
 		with self.assertRaises(frappe.ValidationError):
 			self.configure(ga4_measurement_id="UA-1234-1")
 
-	def test_matomo_needs_an_https_url_and_a_site_id(self):
+	def test_matomo_needs_an_https_url_and_a_site_id(self) -> None:
 		self.configure(matomo_url="https://matomo.zephyrex.test", matomo_site_id="4")
 		self.assertEqual(self.zx.matomo_url, "https://matomo.zephyrex.test/")
 		with self.assertRaises(frappe.ValidationError):
@@ -985,7 +990,7 @@ class TestPublicSiteAnalytics(FrappeTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			self.configure(matomo_url="https://matomo.zephyrex.test", matomo_site_id="")
 
-	def test_configured_providers_are_on_the_sites_pages_only(self):
+	def test_configured_providers_are_on_the_sites_pages_only(self) -> None:
 		self.configure(
 			view_tracking=1,
 			ga4_measurement_id=self.GA4,
@@ -1002,7 +1007,7 @@ class TestPublicSiteAnalytics(FrappeTestCase):
 		on_host("erp.example.test")
 		self.assertEqual(self.page_head(), "")
 
-	def test_no_snippets_on_technical_pages(self):
+	def test_no_snippets_on_technical_pages(self) -> None:
 		self.configure(ga4_measurement_id=self.GA4)
 		on_host("zephyrex.test")
 		self.assertEqual(self.page_head("404"), "")
@@ -1025,7 +1030,7 @@ class TestPublicSiteAnalytics(FrappeTestCase):
 		save_to_db()
 		return frappe.db.count("Web Page View") - before
 
-	def test_view_is_stamped_with_its_site(self):
+	def test_view_is_stamped_with_its_site(self) -> None:
 		self.configure(view_tracking=1)
 		self.assertEqual(
 			self.beacon("www.zephyrex.test", "https://www.zephyrex.test/about?utm_source=news"), 1
@@ -1035,7 +1040,7 @@ class TestPublicSiteAnalytics(FrappeTestCase):
 		self.assertEqual(view.referrer, "https://search.test/")
 		self.assertEqual((view.time_zone, view.source), ("America/Edmonton", "news"))
 
-	def test_views_off_site_or_disabled_are_ignored(self):
+	def test_views_off_site_or_disabled_are_ignored(self) -> None:
 		self.configure(view_tracking=1)
 		self.assertEqual(self.beacon("zephyrex.test", "https://3shub.test/"), 0)
 		self.assertEqual(self.beacon("erp.example.test", "https://erp.example.test/"), 0)
@@ -1043,10 +1048,10 @@ class TestPublicSiteAnalytics(FrappeTestCase):
 		self.configure(view_tracking=0)
 		self.assertEqual(self.beacon("zephyrex.test", "https://zephyrex.test/"), 0)
 
-	def test_web_page_view_has_the_public_site_field(self):
+	def test_web_page_view_has_the_public_site_field(self) -> None:
 		self.assertTrue(frappe.get_meta("Web Page View").has_field("public_site"))
 
-	def test_renaming_a_site_carries_its_views_and_hosts(self):
+	def test_renaming_a_site_carries_its_views_and_hosts(self) -> None:
 		view = frappe.get_doc({"doctype": "Web Page View", "path": "/", "public_site": ZX}).insert()
 		on_host("zephyrex.test")
 		self.assertEqual(cast("PublicSite", get_request_site()).name, ZX)
@@ -1062,7 +1067,7 @@ class TestFormProtectionOnNotFound(FrappeTestCase):
 
 	KEY = "0x4AAAAAAATestSiteKey"
 
-	def setUp(self):
+	def setUp(self) -> None:
 		frappe.set_user("Administrator")
 		self.site = make_site(ZX, "zx", ["zephyrex.test"])
 		self.site.turnstile_site_key = self.KEY
@@ -1081,13 +1086,13 @@ class TestFormProtectionOnNotFound(FrappeTestCase):
 		site_forms.update_website_context(context)
 		return context.head_html
 
-	def test_turnstile_on_a_normal_page(self):
+	def test_turnstile_on_a_normal_page(self) -> None:
 		self.assertIn("challenges.cloudflare.com/turnstile", self.head("zx/about"))
 
-	def test_turnstile_on_the_not_found_page(self):
+	def test_turnstile_on_the_not_found_page(self) -> None:
 		self.assertIn("challenges.cloudflare.com/turnstile", self.head("zx/not-found", status=404))
 
-	def test_no_turnstile_off_a_site_host(self):
+	def test_no_turnstile_off_a_site_host(self) -> None:
 		from public_site_router import site_forms
 
 		on_host("erp.example.test")

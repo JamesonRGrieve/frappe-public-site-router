@@ -19,14 +19,14 @@ def _apps_screen():
 	raise AssertionError("hooks.py declares no add_to_apps_screen")
 
 
-def test_one_web_pages_tile_on_the_desk():
+def test_one_web_pages_tile_on_the_desk() -> None:
 	(tile,) = _apps_screen()
 	assert tile["name"] == "public_site_router" and tile["title"] == "Web Pages"
 	# Frappe treats /desk and /desk/* as desk routes (frappe.apps.DESK_APP_PATTERN).
 	assert re.match(r"^/desk(/.*)?$", tile["route"]) and tile["route"] == "/desk/web-page"
 
 
-def test_permission_hook_names_the_module_function():
+def test_permission_hook_names_the_module_function() -> None:
 	(tile,) = _apps_screen()
 	module, func = tile["has_permission"].rsplit(".", 1)
 	path = HOOKS.parent.parent / (module.replace(".", "/") + ".py")

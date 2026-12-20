@@ -18,7 +18,7 @@ LEAD = {
 
 
 class TestCountsAsLead:
-	def test_a_site_web_form_lead_counts(self):
+	def test_a_site_web_form_lead_counts(self) -> None:
 		assert conversions.counts_as_lead(**LEAD)
 
 	@pytest.mark.parametrize(
@@ -35,33 +35,33 @@ class TestCountsAsLead:
 			{"email": " Someone@EXAMPLE.COM "},
 		],
 	)
-	def test_anything_else_does_not(self, change):
+	def test_anything_else_does_not(self, change) -> None:
 		assert not conversions.counts_as_lead(**(LEAD | change))
 
-	def test_a_lead_without_an_email_still_counts(self):
+	def test_a_lead_without_an_email_still_counts(self) -> None:
 		assert conversions.counts_as_lead(**(LEAD | {"email": None}))
 
 
 class TestPendingCookie:
-	def test_lead_event_params_match_the_plugin(self):
+	def test_lead_event_params_match_the_plugin(self) -> None:
 		assert conversions.lead_event("contact-zephyrex-ca", "Contact") == {
 			"e": "generate_lead",
 			"p": {"form_id": "contact-zephyrex-ca", "form_name": "Contact"},
 		}
 		assert conversions.lead_event("f")["p"]["form_name"] == "f"
 
-	def test_round_trip(self):
+	def test_round_trip(self) -> None:
 		event = conversions.lead_event("contact-zephyrex-ca", "Contact — été")
 		value = conversions.append(None, event)
 		assert conversions.decode(value) == [event]
 
-	def test_value_is_unpadded_base64url_json(self):
+	def test_value_is_unpadded_base64url_json(self) -> None:
 		value = conversions.encode([conversions.lead_event("f", "?>?>")])
 		assert "=" not in value and "+" not in value and "/" not in value
 		raw = base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
 		assert json.loads(raw) == [{"e": "generate_lead", "p": {"form_id": "f", "form_name": "?>?>"}}]
 
-	def test_keeps_the_newest_few(self):
+	def test_keeps_the_newest_few(self) -> None:
 		value = None
 		for i in range(conversions.MAX_PENDING + 3):
 			value = conversions.append(value, conversions.lead_event(f"f{i}"))
@@ -69,10 +69,10 @@ class TestPendingCookie:
 		assert forms == [f"f{i}" for i in range(3, conversions.MAX_PENDING + 3)]
 
 	@pytest.mark.parametrize("value", [None, "", "!!!", "e30", conversions.encode({"e": "generate_lead"})])
-	def test_malformed_values_decode_to_nothing(self, value):
+	def test_malformed_values_decode_to_nothing(self, value) -> None:
 		assert conversions.decode(value) == []
 
-	def test_unknown_events_and_odd_params_are_dropped(self):
+	def test_unknown_events_and_odd_params_are_dropped(self) -> None:
 		value = conversions.encode(
 			[
 				{"e": "purchase", "p": {}},

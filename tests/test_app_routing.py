@@ -30,14 +30,14 @@ class TestHosts:
 			(" crm.omg.test. ", "crm.omg.test"),
 		],
 	)
-	def test_normalize_host(self, raw, host):
+	def test_normalize_host(self, raw, host) -> None:
 		assert app_routing.normalize_host(raw) == host
 
-	def test_normalize_host_of_nothing(self):
+	def test_normalize_host_of_nothing(self) -> None:
 		assert app_routing.normalize_host(None) == ""
 
 	@pytest.mark.parametrize("host", ["crm.obsessedmediagroup.ca", "a.b", "x-1.example.com"])
-	def test_valid_host(self, host):
+	def test_valid_host(self, host) -> None:
 		assert app_routing.valid_host(host)
 
 	@pytest.mark.parametrize(
@@ -52,51 +52,51 @@ class TestHosts:
 			"a..test",
 		],
 	)
-	def test_invalid_host(self, host):
+	def test_invalid_host(self, host) -> None:
 		assert not app_routing.valid_host(host)
 
 
 class TestAppRoute:
 	@pytest.mark.parametrize(("raw", "route"), [("/CRM/", "crm"), (" hr ", "hr"), (None, "")])
-	def test_normalize(self, raw, route):
+	def test_normalize(self, raw, route) -> None:
 		assert app_routing.normalize_app_route(raw) == route
 
 	@pytest.mark.parametrize("route", ["crm", "hr", "lms", "insights", "builder", "my_app", "app-2"])
-	def test_valid(self, route):
+	def test_valid(self, route) -> None:
 		assert app_routing.valid_app_route(route)
 
 	@pytest.mark.parametrize("route", ["", "crm/leads", "-crm", "CRM", "c rm"])
-	def test_not_one_lowercase_segment(self, route):
+	def test_not_one_lowercase_segment(self, route) -> None:
 		assert not app_routing.valid_app_route(route)
 
 	@pytest.mark.parametrize("route", sorted(app_routing.RESERVED_ROUTES))
-	def test_frappe_routes_are_reserved(self, route):
+	def test_frappe_routes_are_reserved(self, route) -> None:
 		assert not app_routing.valid_app_route(route)
 
 	@pytest.mark.parametrize("path", ["/crm", "/crm/", "/crm/leads/CRM-LEAD-1"])
-	def test_app_path(self, path):
+	def test_app_path(self, path) -> None:
 		assert app_routing.is_app_path(path, "crm")
 
 	@pytest.mark.parametrize("path", ["/", "/crmx", "/hr/crm", "/api/method/crm", "crm"])
-	def test_not_app_path(self, path):
+	def test_not_app_path(self, path) -> None:
 		assert not app_routing.is_app_path(path, "crm")
 
 
 class TestRequestAction:
 	@pytest.mark.parametrize("is_guest", [True, False])
 	@pytest.mark.parametrize("method", ["GET", "HEAD", "get"])
-	def test_root_opens_the_app(self, is_guest, method):
+	def test_root_opens_the_app(self, is_guest, method) -> None:
 		assert action("/", method=method, is_guest=is_guest) is RequestAction.ROOT
 
 	@pytest.mark.parametrize("path", ["/crm", "/crm/leads", "/crm/leads/view/list"])
-	def test_signed_out_app_page_is_handed_off(self, path):
+	def test_signed_out_app_page_is_handed_off(self, path) -> None:
 		assert action(path) is RequestAction.HANDOFF
 
-	def test_signed_in_app_page_passes(self):
+	def test_signed_in_app_page_passes(self) -> None:
 		assert action("/crm/leads", is_guest=False) is None
 
 	@pytest.mark.parametrize("method", ["POST", "PUT", "DELETE", "OPTIONS"])
-	def test_non_navigation_passes(self, method):
+	def test_non_navigation_passes(self, method) -> None:
 		assert action("/crm", method=method) is None
 		assert action("/", method=method) is None
 
@@ -116,21 +116,21 @@ class TestRequestAction:
 			"/hr",
 		],
 	)
-	def test_everything_else_passes(self, path):
+	def test_everything_else_passes(self, path) -> None:
 		assert action(path) is None
 
-	def test_api_like_requests_pass(self):
+	def test_api_like_requests_pass(self) -> None:
 		assert action("/crm", accept="application/json") is None
 		assert action("/crm", is_ajax=True) is None
 
 	@pytest.mark.parametrize("accept", [None, "", "*/*", "text/html", "application/xhtml+xml"])
-	def test_page_requests_are_handed_off(self, accept):
+	def test_page_requests_are_handed_off(self, accept) -> None:
 		assert action("/crm", accept=accept) is RequestAction.HANDOFF
 
 
 class TestNextPath:
 	@pytest.mark.parametrize("path", ["/crm", "/crm/leads?view=list&x=1", "/crm#top", "/hr"])
-	def test_same_host_paths_are_kept(self, path):
+	def test_same_host_paths_are_kept(self, path) -> None:
 		assert app_routing.is_safe_relative_path(path)
 		assert app_routing.safe_next_path(path, "crm") == path
 
@@ -152,23 +152,23 @@ class TestNextPath:
 			"/crm\x7f",
 		],
 	)
-	def test_anything_else_falls_back_to_the_app(self, value):
+	def test_anything_else_falls_back_to_the_app(self, value) -> None:
 		assert not app_routing.is_safe_relative_path(value)
 		assert app_routing.safe_next_path(value, "crm") == "/crm"
 
-	def test_path_with_query(self):
+	def test_path_with_query(self) -> None:
 		assert (
 			app_routing.path_with_query("/crm/leads", "view=list&q=a%20b") == "/crm/leads?view=list&q=a%20b"
 		)
 		assert app_routing.path_with_query("/crm", "") == "/crm"
 
-	def test_decoded_path_is_quoted_again(self):
+	def test_decoded_path_is_quoted_again(self) -> None:
 		assert app_routing.path_with_query("/crm/a b/%", "") == "/crm/a%20b/%25"
 		assert app_routing.path_with_query("", "") == "/"
 
 
 class TestHandoffUrls:
-	def test_handoff_url_names_the_login_host_and_round_trips(self):
+	def test_handoff_url_names_the_login_host_and_round_trips(self) -> None:
 		url = urlsplit(app_routing.handoff_url(CRM, "/crm/leads?view=list&a=b", STATE))
 		assert (url.scheme, url.netloc, url.path) == (
 			"https",
@@ -181,18 +181,18 @@ class TestHandoffUrls:
 			"state": [STATE],
 		}
 
-	def test_handoff_path_is_relative_for_the_login_page(self):
+	def test_handoff_path_is_relative_for_the_login_page(self) -> None:
 		path = app_routing.handoff_path("crm.omg.test", "/crm", STATE)
 		assert path.startswith("/api/method/public_site_router.app_hosts.handoff?")
 		assert app_routing.is_safe_relative_path(path)
 
-	def test_login_path_carries_the_handoff_as_redirect_to(self):
+	def test_login_path_carries_the_handoff_as_redirect_to(self) -> None:
 		handoff = app_routing.handoff_path("crm.omg.test", "/crm?x=1&y=2", STATE)
 		url = urlsplit(app_routing.login_path(handoff))
 		assert url.path == "/login"
 		assert parse_qs(url.query) == {"redirect-to": [handoff]}
 
-	def test_accept_url_names_the_app_host(self):
+	def test_accept_url_names_the_app_host(self) -> None:
 		url = urlsplit(app_routing.accept_url("crm.omg.test", "tok-en_1"))
 		assert (url.scheme, url.netloc, url.path) == (
 			"https",
@@ -202,28 +202,28 @@ class TestHandoffUrls:
 		assert parse_qs(url.query) == {"token": ["tok-en_1"]}
 
 	@pytest.mark.parametrize("state", ["a" * 16, "A-b_c" * 8])
-	def test_valid_state(self, state):
+	def test_valid_state(self, state) -> None:
 		assert app_routing.valid_state(state)
 
 	@pytest.mark.parametrize(
 		"state", [None, "", "short", "a" * 15, "a" * 129, "a" * 20 + "=", "a" * 20 + "/"]
 	)
-	def test_invalid_state(self, state):
+	def test_invalid_state(self, state) -> None:
 		assert not app_routing.valid_state(state)
 
 
 class TestAppLinks:
-	def test_login_host_links_its_own_apps(self):
+	def test_login_host_links_its_own_apps(self) -> None:
 		assert app_routing.app_links(APP_HOSTS, "erp.omg.test") == {
 			"crm": "crm.omg.test",
 			"hr": "hr.omg.test",
 		}
 
-	def test_app_host_links_its_login_hosts_apps(self):
+	def test_app_host_links_its_login_hosts_apps(self) -> None:
 		assert app_routing.app_links(APP_HOSTS, "hr.omg.test") == {"crm": "crm.omg.test", "hr": "hr.omg.test"}
 		assert app_routing.app_links(APP_HOSTS, "crm.zx.test") == {"crm": "crm.zx.test"}
 
-	def test_other_hosts_keep_frappes_links(self):
+	def test_other_hosts_keep_frappes_links(self) -> None:
 		assert app_routing.app_links(APP_HOSTS, "obsessedmediagroup.test") == {}
 		assert app_routing.app_links(APP_HOSTS, "") == {}
 		assert app_routing.app_links({}, "erp.omg.test") == {}
@@ -236,14 +236,14 @@ class TestAppLinks:
 			("/hr", "https://hr.omg.test/hr"),
 		],
 	)
-	def test_app_routes_move_to_their_host(self, route, url):
+	def test_app_routes_move_to_their_host(self, route, url) -> None:
 		assert app_routing.rewrite_route(route, {"crm": "crm.omg.test", "hr": "hr.omg.test"}) == url
 
 	@pytest.mark.parametrize("route", ["/desk", "/lms", "", None, "https://frappe.io/crm", "//crm", "/crmx"])
-	def test_other_routes_are_unchanged(self, route):
+	def test_other_routes_are_unchanged(self, route) -> None:
 		assert app_routing.rewrite_route(route, {"crm": "crm.omg.test"}) == route
 
-	def test_fallback_host_is_the_app_hosts_login_host(self):
+	def test_fallback_host_is_the_app_hosts_login_host(self) -> None:
 		assert app_routing.fallback_host(APP_HOSTS, "crm.omg.test") == "erp.omg.test"
 		assert app_routing.fallback_host(APP_HOSTS, "crm.zx.test") == "erp.zx.test"
 		assert app_routing.fallback_host(APP_HOSTS, "erp.omg.test") is None
@@ -258,21 +258,21 @@ class TestAppLinks:
 			("/lms", "https://erp.omg.test/lms"),
 		],
 	)
-	def test_on_an_app_host_other_apps_open_on_the_login_host(self, route, url):
+	def test_on_an_app_host_other_apps_open_on_the_login_host(self, route, url) -> None:
 		assert app_routing.rewrite_route(route, {"crm": "crm.omg.test"}, "erp.omg.test") == url
 
 	@pytest.mark.parametrize("route", ["", None, "https://frappe.io/crm", "//crm", "/x\\y"])
-	def test_fallback_leaves_non_relative_routes(self, route):
+	def test_fallback_leaves_non_relative_routes(self, route) -> None:
 		assert app_routing.rewrite_route(route, {"crm": "crm.omg.test"}, "erp.omg.test") == route
 
-	def test_rewrite_apps_with_fallback(self):
+	def test_rewrite_apps_with_fallback(self) -> None:
 		apps = [{"name": "crm", "route": "/crm"}, {"name": "erpnext", "route": "/desk/home"}]
 		assert app_routing.rewrite_apps(apps, "route", {"crm": "crm.omg.test"}, "erp.omg.test") == [
 			{"name": "crm", "route": "https://crm.omg.test/crm"},
 			{"name": "erpnext", "route": "https://erp.omg.test/desk/home"},
 		]
 
-	def test_rewrite_apps_copies(self):
+	def test_rewrite_apps_copies(self) -> None:
 		apps = [{"name": "crm", "route": "/crm"}, {"name": "erpnext", "route": "/desk"}, {"name": "x"}]
 		rewritten = app_routing.rewrite_apps(apps, "route", {"crm": "crm.omg.test"})
 		assert rewritten == [

@@ -61,13 +61,13 @@ def test_an_animals_name_is_one_url_segment(name: str, expected: bool) -> None:
 	assert animals.valid_name(name) is expected
 
 
-def test_the_detail_page_is_under_the_listing():
+def test_the_detail_page_is_under_the_listing() -> None:
 	assert animals.detail_url("/animals", "SN 1") == "/animals/SN%201"
 	assert animals.detail_url("animals/", "A/B") == "/animals/A%2FB"
 	assert animals.detail_url("", "SN-1") == "/SN-1"
 
 
-def test_litters_group_siblings_in_order_and_skip_animals_of_none():
+def test_litters_group_siblings_in_order_and_skip_animals_of_none() -> None:
 	first, second, alone, third = (
 		animal("A", litter="L1"),
 		animal("B", litter="L2", breed="Kelpie", birth_date="2026-09-01", dam="D2", sire="S2"),
@@ -86,7 +86,7 @@ def test_litters_group_siblings_in_order_and_skip_animals_of_none():
 	assert animals.litters([]) == []
 
 
-def test_clearances_show_health_clearances_and_genetic_results_only():
+def test_clearances_show_health_clearances_and_genetic_results_only() -> None:
 	rows = [
 		genotype("Clearance", clearance="OFA Hips", grade="Good", status="Clear", expires_on="2028-01-01"),
 		genotype("Clearance", clearance="CERF Eyes", status="Clear"),

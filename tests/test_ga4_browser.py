@@ -92,7 +92,7 @@ def lead(form="contact-zephyrex-ca"):
 	return conversions.append(None, conversions.lead_event(form, "Contact"))
 
 
-def test_first_visit_regional_defaults_then_tag_and_banner():
+def test_first_visit_regional_defaults_then_tag_and_banner() -> None:
 	result = run()
 	consent = gtag_calls(result, "consent")
 	assert [c[1] for c in consent] == ["default", "default"]
@@ -127,14 +127,14 @@ def test_a_known_answer_updates_consent_before_config_and_hides_the_banner(store
 
 
 @pytest.mark.parametrize(("choice", "analytics_storage"), [("granted", "granted"), ("denied", "denied")])
-def test_banner_answer_is_stored_applied_and_announced(choice, analytics_storage):
+def test_banner_answer_is_stored_applied_and_announced(choice, analytics_storage) -> None:
 	result = run(f"button('{choice}').handlers.click();")
 	assert result["store"][analytics.CONSENT_STORAGE_KEY] == choice
 	assert gtag_calls(result, "consent")[-1][2]["analytics_storage"] == analytics_storage
 	assert ["dispatch", analytics.CONSENT_EVENT, choice] in result["events"]
 
 
-def test_a_pending_lead_is_reported_once_and_cleared():
+def test_a_pending_lead_is_reported_once_and_cleared() -> None:
 	result = run(
 		"window.dispatchEvent && 0; listeners.pageshow.forEach(function (f) { f(); });", pending=lead()
 	)
@@ -142,34 +142,34 @@ def test_a_pending_lead_is_reported_once_and_cleared():
 	assert result["cleared"] == 1
 
 
-def test_a_lead_is_reported_when_even_consent_is_denied():
+def test_a_lead_is_reported_when_even_consent_is_denied() -> None:
 	result = run(pending=lead(), stored="denied")
 	assert [e[0] for e in events(result)] == ["generate_lead"]
 
 
-def test_the_form_submissions_response_hands_over_the_lead():
+def test_the_form_submissions_response_hands_over_the_lead() -> None:
 	result = run(
 		"return fetch('/api/method/frappe.website.doctype.web_form.web_form.accept');", fetch_sets=lead()
 	)
 	assert [e[0] for e in events(result)] == ["generate_lead"]
 
 
-def test_unknown_events_in_the_cookie_are_ignored():
+def test_unknown_events_in_the_cookie_are_ignored() -> None:
 	result = run(pending=conversions.encode([{"e": "purchase", "p": {}}]))
 	assert events(result) == []
 
 
-def test_phone_and_email_links():
+def test_phone_and_email_links() -> None:
 	result = run("click('TEL:+1 403 555 0100'); click('mailto:a@b.ca'); click('/contact');")
 	assert events(result) == [("click_to_call", {"link_url": "tel:+1 403 555 0100"}), ("click_email", {})]
 
 
-def test_debug_mode_marks_events():
+def test_debug_mode_marks_events() -> None:
 	result = run("click('tel:1');", debug=True)
 	assert events(result) == [("click_to_call", {"link_url": "tel:1", "debug_mode": True})]
 
 
-def test_consent_reset_clears_the_answer():
+def test_consent_reset_clears_the_answer() -> None:
 	result = run("click(null, true);", stored="granted")
 	assert analytics.CONSENT_STORAGE_KEY not in result["store"]
 	assert "reload" in result["events"]

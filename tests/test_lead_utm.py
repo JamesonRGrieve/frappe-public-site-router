@@ -20,7 +20,7 @@ ACCEPT = analytics.WEB_FORM_ACCEPT_PATH
 
 
 class TestLeadUtm:
-	def test_posted_tags_win_over_the_referer(self):
+	def test_posted_tags_win_over_the_referer(self) -> None:
 		form = {"utm_campaign": " spring ", "utm_source": "news", "utm_medium": "EMAIL", "utm_content": "x"}
 		referer = "https://www.zephyrex.test/contact?utm_campaign=other"
 		assert analytics.lead_utm(form, referer) == {
@@ -29,21 +29,21 @@ class TestLeadUtm:
 			"medium": "email",
 		}
 
-	def test_the_referers_tags_when_nothing_was_posted(self):
+	def test_the_referers_tags_when_nothing_was_posted(self) -> None:
 		referer = "https://www.zephyrex.test/contact?utm_source=Google&utm_medium=CPC&utm_term=x"
 		assert analytics.lead_utm({}, referer) == {"source": "Google", "medium": "cpc"}
 
-	def test_blank_non_string_and_missing_values_are_dropped(self):
+	def test_blank_non_string_and_missing_values_are_dropped(self) -> None:
 		assert analytics.lead_utm({"utm_campaign": "  ", "utm_source": ["x"]}, None) == {}
 		assert analytics.lead_utm({}, "https://www.zephyrex.test/contact") == {}
 		assert analytics.lead_utm({}, "https://www.zephyrex.test/?utm_campaign=%20%20") == {}
 
-	def test_values_are_capped(self):
+	def test_values_are_capped(self) -> None:
 		assert analytics.lead_utm({"utm_campaign": "c" * 500}, None) == {"campaign": "c" * analytics.UTM_MAX}
 
 
 class TestSnippet:
-	def test_the_tracker_keeps_the_sessions_tags_after_the_privacy_check(self):
+	def test_the_tracker_keeps_the_sessions_tags_after_the_privacy_check(self) -> None:
 		snippet = analytics.view_tracker_snippet("/api/method/x")
 		assert 'sessionStorage.setItem("psr_utm"' in snippet
 		assert json.dumps(ACCEPT) in snippet
@@ -81,7 +81,7 @@ def run(search="", *, stored=None, dnt=False, body="email=a%40b.test"):
 
 @pytest.mark.skipif(NODE is None, reason="node not installed")
 class TestTrackerInNode:
-	def test_a_tagged_landing_is_kept_and_posted_with_the_form(self):
+	def test_a_tagged_landing_is_kept_and_posted_with_the_form(self) -> None:
 		result = run("?utm_campaign=spring&utm_source=news&utm_medium=email&utm_content=hero")
 		assert json.loads(result["store"]["psr_utm"]) == {
 			"campaign": "spring",
@@ -92,21 +92,21 @@ class TestTrackerInNode:
 		assert form == [ACCEPT, "email=a%40b.test&utm_campaign=spring&utm_source=news&utm_medium=email"]
 		assert other == ["/api/method/other", "a=1"]
 
-	def test_the_first_tagged_landing_stays_for_the_session(self):
+	def test_the_first_tagged_landing_stays_for_the_session(self) -> None:
 		result = run("?utm_campaign=later", stored=json.dumps({"campaign": "first"}))
 		assert json.loads(result["store"]["psr_utm"]) == {"campaign": "first"}
 		assert result["sent"][0][1] == "email=a%40b.test&utm_campaign=first"
 
-	def test_a_tag_the_page_sends_is_left_alone(self):
+	def test_a_tag_the_page_sends_is_left_alone(self) -> None:
 		result = run(stored=json.dumps({"campaign": "first"}), body="utm_campaign=page")
 		assert result["sent"][0][1] == "utm_campaign=page"
 
-	def test_an_untagged_session_adds_nothing(self):
+	def test_an_untagged_session_adds_nothing(self) -> None:
 		result = run()
 		assert result["store"] == {}
 		assert result["sent"][0][1] == "email=a%40b.test"
 
-	def test_do_not_track_keeps_and_adds_nothing(self):
+	def test_do_not_track_keeps_and_adds_nothing(self) -> None:
 		result = run("?utm_campaign=spring", dnt=True)
 		assert result["store"] == {}
 		assert result["sent"][0][1] == "email=a%40b.test"
@@ -150,11 +150,11 @@ def site_forms(monkeypatch):
 class Lead(dict):
 	doctype = "CRM Lead"
 
-	def set(self, field, value):
+	def set(self, field, value) -> None:
 		self[field] = value
 
 
-def test_accept_keeps_the_posted_tags_for_the_lead(site_forms):
+def test_accept_keeps_the_posted_tags_for_the_lead(site_forms) -> None:
 	module, frappe, _fields = site_forms
 	frappe.form_dict = {"utm_campaign": "spring", "utm_medium": "Email"}
 	frappe.request.headers["Referer"] = "https://www.zephyrex.test/contact?utm_campaign=other"
@@ -162,7 +162,7 @@ def test_accept_keeps_the_posted_tags_for_the_lead(site_forms):
 	assert frappe.flags.psr_lead_utm == {"campaign": "spring", "medium": "email"}
 
 
-def test_before_insert_sets_only_the_fields_that_exist(site_forms):
+def test_before_insert_sets_only_the_fields_that_exist(site_forms) -> None:
 	module, frappe, fields = site_forms
 	fields.update({"cmc_utm_campaign", "cmc_utm_source"})
 	frappe.flags.psr_lead_utm = {"campaign": "spring", "source": "news", "medium": "email"}
@@ -171,7 +171,7 @@ def test_before_insert_sets_only_the_fields_that_exist(site_forms):
 	assert lead == {"cmc_utm_campaign": "spring", "cmc_utm_source": "news"}
 
 
-def test_before_insert_does_nothing_without_tags(site_forms):
+def test_before_insert_does_nothing_without_tags(site_forms) -> None:
 	module, _frappe, fields = site_forms
 	fields.add("cmc_utm_campaign")
 	lead = Lead()

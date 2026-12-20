@@ -21,19 +21,19 @@ def unsaved_site(**fields):
 
 
 class TestPublicSiteValidation(FrappeTestCase):
-	def setUp(self):
+	def setUp(self) -> None:
 		frappe.set_user("Administrator")
 
-	def tearDown(self):
+	def tearDown(self) -> None:
 		frappe.db.rollback()
 
-	def test_a_valid_site_passes(self):
+	def test_a_valid_site_passes(self) -> None:
 		site = unsaved_site(not_found_route="/val/not-found/", privacy_route="val/privacy")
 		site.validate()
 		self.assertEqual(site.not_found_route, "val/not-found")
 		self.assertEqual(site.privacy_route, "val/privacy")
 
-	def test_migrate_backfills_the_primary_domain_once(self):
+	def test_migrate_backfills_the_primary_domain_once(self) -> None:
 		from public_site_router.public_site_router.doctype.public_site.public_site import (
 			backfill_primary_domains,
 		)
@@ -49,64 +49,64 @@ class TestPublicSiteValidation(FrappeTestCase):
 		self.assertNotIn(site.name, [call.args[1] for call in set_value.call_args_list])
 		self.assertEqual(frappe.db.get_value("Public Site", site.name, "modified"), modified)
 
-	def test_the_first_domain_is_the_primary_domain(self):
+	def test_the_first_domain_is_the_primary_domain(self) -> None:
 		site = unsaved_site(domains=[{"domain": "WWW.Primary.test"}, {"domain": "second.test"}])
 		site.validate()
 		self.assertEqual(site.primary_domain, site.domains[0].domain)
 		self.assertNotEqual(site.primary_domain, "second.test")
 
-	def test_a_route_field_must_be_a_route(self):
+	def test_a_route_field_must_be_a_route(self) -> None:
 		for field in ("not_found_route", "privacy_route"):
 			with self.assertRaises(frappe.ValidationError, msg=field):
 				unsaved_site(**{field: "Not A Route!"}).validate()
 
-	def test_csp_mode_must_be_a_known_mode(self):
+	def test_csp_mode_must_be_a_known_mode(self) -> None:
 		with self.assertRaises(frappe.ValidationError):
 			unsaved_site(csp_mode="Sometimes").validate_csp()
 
-	def test_extra_csp_sources_must_parse(self):
+	def test_extra_csp_sources_must_parse(self) -> None:
 		with self.assertRaises(frappe.ValidationError):
 			unsaved_site(csp_sources="made-up-directive https://cdn.example.test").validate_csp()
 
-	def test_a_domain_listed_twice_is_refused(self):
+	def test_a_domain_listed_twice_is_refused(self) -> None:
 		site = unsaved_site(domains=[{"domain": "twice.test"}, {"domain": "twice.test"}])
 		with self.assertRaises(frappe.ValidationError):
 			site.validate_unique_domains()
 
-	def test_a_site_without_domains_skips_the_app_host_check(self):
+	def test_a_site_without_domains_skips_the_app_host_check(self) -> None:
 		with patch.object(frappe.db, "table_exists", wraps=frappe.db.table_exists) as table_exists:
 			unsaved_site(domains=[]).validate_unique_domains()
 		self.assertNotIn("App Host", [call.args[0] for call in table_exists.call_args_list])
 
-	def test_webshop_store_needs_the_webshop_fork(self):
+	def test_webshop_store_needs_the_webshop_fork(self) -> None:
 		site = unsaved_site(webshop_store="_Test Any Store")
 		with patch.object(frappe.db, "table_exists", return_value=False):
 			with self.assertRaises(frappe.ValidationError):
 				site.validate_webshop_store()
 
-	def test_webshop_store_must_exist(self):
+	def test_webshop_store_must_exist(self) -> None:
 		with self.assertRaises(frappe.ValidationError):
 			unsaved_site(webshop_store="_Test No Such Store").validate_webshop_store()
 
-	def test_blog_category_needs_the_blog_app(self):
+	def test_blog_category_needs_the_blog_app(self) -> None:
 		site = unsaved_site(blog_category="_test-any-category")
 		with patch.object(frappe.db, "table_exists", return_value=False):
 			with self.assertRaises(frappe.ValidationError):
 				site.validate_blog_category()
 
-	def test_matomo_needs_a_numeric_site_id(self):
+	def test_matomo_needs_a_numeric_site_id(self) -> None:
 		site = unsaved_site(matomo_url="https://matomo.example.test/", matomo_site_id="first")
 		with self.assertRaises(frappe.ValidationError):
 			site.validate_analytics()
 
-	def test_turnstile_site_key_must_be_a_turnstile_key(self):
+	def test_turnstile_site_key_must_be_a_turnstile_key(self) -> None:
 		with self.assertRaises(frappe.ValidationError):
 			unsaved_site(turnstile_site_key="not-a-key").validate_form_protection()
 
-	def test_content_signal_must_be_known_signals(self):
+	def test_content_signal_must_be_known_signals(self) -> None:
 		with self.assertRaises(frappe.ValidationError):
 			unsaved_site(content_signal="search=maybe").validate_crawler_files()
 
-	def test_bing_site_auth_must_be_letters_and_digits(self):
+	def test_bing_site_auth_must_be_letters_and_digits(self) -> None:
 		with self.assertRaises(frappe.ValidationError):
 			unsaved_site(bing_site_auth="<script>").validate_crawler_files()

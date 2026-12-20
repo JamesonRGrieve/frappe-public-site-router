@@ -48,12 +48,12 @@ def site_forms(monkeypatch):
 	return importlib.import_module("public_site_router.site_forms")
 
 
-def test_extra_form_dict_arguments_are_not_forwarded(site_forms):
+def test_extra_form_dict_arguments_are_not_forwarded(site_forms) -> None:
 	result = site_forms.accept(
 		"lead-form", '{"email": "a@example.com"}', cmd="x", **{"cf-turnstile-response": "t"}
 	)
 	assert result == {"web_form": "lead-form", "data": '{"email": "a@example.com"}'}
 
 
-def test_plain_call_is_frappes_accept(site_forms):
+def test_plain_call_is_frappes_accept(site_forms) -> None:
 	assert site_forms.accept("lead-form", "{}") == {"web_form": "lead-form", "data": "{}"}

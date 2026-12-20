@@ -15,17 +15,17 @@ class Headers(dict):
 	def keys(self):
 		return list(super().keys())
 
-	def update(self, other):
+	def update(self, other) -> None:
 		for k, v in other.items():
 			self[k] = v
 
-	def setdefault(self, k, v):
+	def setdefault(self, k, v) -> None:
 		if k not in self:
 			self[k] = v
 
 
 class Response:
-	def __init__(self):
+	def __init__(self) -> None:
 		self.headers = Headers()
 
 
@@ -73,7 +73,7 @@ def load(monkeypatch):
 	return _load
 
 
-def test_off_site_host_untouched(load):
+def test_off_site_host_untouched(load) -> None:
 	router, frappe = load(None)
 	response = Response()
 	router.security_headers(response, None)
@@ -81,20 +81,20 @@ def test_off_site_host_untouched(load):
 	assert "full_name" in frappe.local.cookie_manager.cookies
 
 
-def test_guest_info_cookies_dropped_sid_kept(load):
+def test_guest_info_cookies_dropped_sid_kept(load) -> None:
 	router, frappe = load(Site(security_headers=1))
 	router.security_headers(Response(), None)
 	assert set(frappe.local.cookie_manager.cookies) == {"sid"}
 
 
-def test_signed_in_on_standalone_site_made_httponly(load):
+def test_signed_in_on_standalone_site_made_httponly(load) -> None:
 	router, frappe = load(Site(security_headers=1, standalone_pages=1), user="editor@example.com")
 	router.security_headers(Response(), None)
 	cookies = frappe.local.cookie_manager.cookies
 	assert all(cookies[n]["httponly"] for n in ("system_user", "full_name", "user_id", "user_lang"))
 
 
-def test_report_only_csp_and_headers(load):
+def test_report_only_csp_and_headers(load) -> None:
 	router, _ = load(
 		Site(security_headers=1, csp_mode="Report only", turnstile_site_key="0x4AAAAAAAB1cDeFgHiJkLmN")
 	)
@@ -106,14 +106,14 @@ def test_report_only_csp_and_headers(load):
 	assert "Content-Security-Policy" not in response.headers
 
 
-def test_enforce(load):
+def test_enforce(load) -> None:
 	router, _ = load(Site(security_headers=1, csp_mode="Enforce"))
 	response = Response()
 	router.security_headers(response, None)
 	assert "object-src 'none'" in response.headers["Content-Security-Policy"]
 
 
-def test_enforced_frame_ancestors_replaces_x_frame_options(load):
+def test_enforced_frame_ancestors_replaces_x_frame_options(load) -> None:
 	router, _ = load(
 		Site(security_headers=1, csp_mode="Enforce", csp_sources="frame-ancestors https://kiosk.example.test")
 	)
@@ -125,14 +125,14 @@ def test_enforced_frame_ancestors_replaces_x_frame_options(load):
 	assert "https://kiosk.example.test" in ancestors.split()
 
 
-def test_signed_in_on_a_site_with_frappes_scripts_keeps_its_cookies_readable(load):
+def test_signed_in_on_a_site_with_frappes_scripts_keeps_its_cookies_readable(load) -> None:
 	router, frappe = load(Site(security_headers=1), user="editor@example.com")
 	router.security_headers(Response(), None)
 	cookies = frappe.local.cookie_manager.cookies
 	assert not any(cookies[n]["httponly"] for n in ("system_user", "full_name", "user_id", "user_lang"))
 
 
-def test_a_response_without_a_cookie_manager_still_gets_its_headers(load):
+def test_a_response_without_a_cookie_manager_still_gets_its_headers(load) -> None:
 	router, frappe = load(Site(security_headers=1))
 	frappe.local.cookie_manager = None
 	response = Response()
@@ -140,7 +140,7 @@ def test_a_response_without_a_cookie_manager_still_gets_its_headers(load):
 	assert "X-Frame-Options" in response.headers
 
 
-def test_security_headers_off_does_nothing(load):
+def test_security_headers_off_does_nothing(load) -> None:
 	router, frappe = load(Site(security_headers=0, csp_mode="Enforce"))
 	response = Response()
 	router.security_headers(response, None)

@@ -20,10 +20,10 @@ class Lead(dict):
 
 
 class Cookies:
-	def __init__(self):
+	def __init__(self) -> None:
 		self.set = []
 
-	def set_cookie(self, key, value, **opts):
+	def set_cookie(self, key, value, **opts) -> None:
 		self.set.append((key, value, opts))
 
 
@@ -51,7 +51,7 @@ def lead(**change):
 	return Lead({"public_site": "zephyrex.ca", "source": "Website", "email": "a@b.ca"} | change)
 
 
-def test_a_website_lead_sets_the_cookie(env):
+def test_a_website_lead_sets_the_cookie(env) -> None:
 	env.module.lead_after_insert(lead())
 	[(key, value, opts)] = env.cookies.set
 	assert key == conversions.PENDING_COOKIE
@@ -59,7 +59,7 @@ def test_a_website_lead_sets_the_cookie(env):
 	assert opts["httponly"] is False and opts["secure"] is True and opts["samesite"] == "Lax"
 
 
-def test_leads_still_waiting_are_kept(env):
+def test_leads_still_waiting_are_kept(env) -> None:
 	env.request.cookies[conversions.PENDING_COOKIE] = conversions.append(
 		None, conversions.lead_event("first")
 	)
@@ -72,7 +72,7 @@ def test_leads_still_waiting_are_kept(env):
 	"case",
 	["no_request", "waitlist", "test_email", "other_source", "other_site", "no_site", "no_ga4"],
 )
-def test_nothing_otherwise(env, case):
+def test_nothing_otherwise(env, case) -> None:
 	doc = lead()
 	if case == "no_request":
 		env.frappe.local.request = None
@@ -94,8 +94,8 @@ def test_nothing_otherwise(env, case):
 
 
 @pytest.mark.parametrize("where", ["set_cookie", "site", "title"])
-def test_a_failure_never_fails_the_lead(env, monkeypatch, where):
-	def boom(*_a, **_k):
+def test_a_failure_never_fails_the_lead(env, monkeypatch, where) -> None:
+	def boom(*_a, **_k) -> None:
 		raise TypeError("unexpected keyword argument")
 
 	if where == "set_cookie":

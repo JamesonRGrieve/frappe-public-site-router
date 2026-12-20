@@ -35,56 +35,56 @@ def website_item_without_store_field(doctype, *args, **kwargs):
 
 
 class TestSiteSeoFiles(FrappeTestCase):
-	def setUp(self):
+	def setUp(self) -> None:
 		frappe.set_user("Administrator")
 		self.site = make_site(ZX, "zx", ["zephyrex.test"])
 		clear_site_map()
 		on_host("zephyrex.test")
 
-	def tearDown(self):
+	def tearDown(self) -> None:
 		on_host(None)
 		frappe.local.path = None
 		frappe.db.rollback()
 		clear_site_map()
 
-	def set(self, **values):
+	def set(self, **values) -> None:
 		self.site.update(values)
 		self.site.save()
 		clear_site_map()
 
-	def test_llms_txt_is_the_sites_own_text(self):
+	def test_llms_txt_is_the_sites_own_text(self) -> None:
 		self.set(llms_txt="  # Zephyrex\n\nIT for small business.  ")
 		self.assertEqual(site_seo.llms_txt(), "# Zephyrex\n\nIT for small business.\n")
 
-	def test_no_llms_txt_is_a_404(self):
+	def test_no_llms_txt_is_a_404(self) -> None:
 		with self.assertRaises(frappe.PageDoesNotExistError):
 			site_seo.llms_txt()
 
-	def test_bing_site_auth_names_the_sites_code(self):
+	def test_bing_site_auth_names_the_sites_code(self) -> None:
 		self.set(bing_site_auth="ABCDEF0123456789")
 		self.assertEqual(site_seo.bing_site_auth_xml(), seo.bing_site_auth_xml("ABCDEF0123456789"))
 
-	def test_no_bing_code_is_a_404(self):
+	def test_no_bing_code_is_a_404(self) -> None:
 		with self.assertRaises(frappe.PageDoesNotExistError):
 			site_seo.bing_site_auth_xml()
 
-	def test_a_page_without_meta_tags_still_gets_its_canonical_link(self):
+	def test_a_page_without_meta_tags_still_gets_its_canonical_link(self) -> None:
 		frappe.local.path = "zx/about"
 		context = frappe._dict(head_html="")
 		site_seo.update_website_context(context)
 		self.assertIn('<link rel="canonical" href="https://zephyrex.test/about">', context.head_html)
 		self.assertNotIn("metatags", context)
 
-	def test_a_doctype_that_is_not_installed_publishes_nothing(self):
+	def test_a_doctype_that_is_not_installed_publishes_nothing(self) -> None:
 		self.assertEqual(site_seo.published("_Test Doctype Never Installed", {}), [])
 
-	def test_hooked_routes_under_the_sites_prefix_join_the_sitemap(self):
+	def test_hooked_routes_under_the_sites_prefix_join_the_sitemap(self) -> None:
 		with patch.object(frappe, "get_hooks", side_effect=with_sitemap_hook):
 			routes = site_seo.site_routes(self.site)
 		self.assertIn(("zx/hooked", None), routes)
 		self.assertNotIn(("elsewhere/page", None), routes)
 
-	def test_a_store_without_store_scoped_items_lists_none(self):
+	def test_a_store_without_store_scoped_items_lists_none(self) -> None:
 		site = frappe.get_doc("Public Site", ZX)
 		site.webshop_store = "_Test Any Store"
 		with (
@@ -96,7 +96,7 @@ class TestSiteSeoFiles(FrappeTestCase):
 
 
 class TestBuilderCanonicalBackfill(FrappeTestCase):
-	def setUp(self):
+	def setUp(self) -> None:
 		frappe.set_user("Administrator")
 		make_site(ZX, "zx", ["zephyrex.test"])
 		clear_site_map()
@@ -104,7 +104,7 @@ class TestBuilderCanonicalBackfill(FrappeTestCase):
 		self.site_page = self.page("zx/backfill")
 		self.other_page = self.page("landing/backfill")
 
-	def tearDown(self):
+	def tearDown(self) -> None:
 		frappe.db.rollback()
 		clear_site_map()
 
@@ -120,12 +120,12 @@ class TestBuilderCanonicalBackfill(FrappeTestCase):
 	def canonical(self, name):
 		return frappe.db.get_value("Builder Page", name, "canonical_url")
 
-	def test_site_pages_get_the_template_and_others_are_left_alone(self):
+	def test_site_pages_get_the_template_and_others_are_left_alone(self) -> None:
 		site_seo.backfill_builder_canonicals()
 		self.assertEqual(self.canonical(self.site_page), seo.BUILDER_CANONICAL_TEMPLATE)
 		self.assertIsNone(self.canonical(self.other_page))
 
-	def test_without_builder_nothing_happens(self):
+	def test_without_builder_nothing_happens(self) -> None:
 		with patch.object(frappe.db, "table_exists", return_value=False):
 			site_seo.backfill_builder_canonicals()
 		self.assertIsNone(self.canonical(self.site_page))
